@@ -40,6 +40,7 @@ export const api = {
   roleplay: (scenario: string, messages: { role: 'user' | 'assistant'; content: string }[], coach = false) =>
     call<{ answer: string; aiLeftToday: number }>('POST', 'roleplay', { scenario, messages, coach }),
   talk: (scenario: string) => call<{ token: string; prompt: string; firstMessage: string }>('POST', 'talk/session', { scenario }),
+  talkProblem: (reason: string) => call<{ ok: true }>('POST', 'talk/problem', { reason }),
   feedback: (rating: number, recommend: boolean, comment: string) => call<Me>('POST', 'feedback', { rating, recommend, comment }).then(named),
   logout: () => call<{ ok: true }>('POST', 'logout'),
   // public

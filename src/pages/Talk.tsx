@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, ApiError } from '../api';
 import { MiraStage, type MiraHandle } from '../components/Mira';
-import { speak, type Speaking } from '../components/speech';
+import { prime, speak, type Speaking } from '../components/speech';
 import { Back, Link } from '../components/ui';
 import { ROLEPLAYS, type RoleplayId } from '../shared/course';
 import type { PageProps } from '../main';
@@ -38,6 +38,7 @@ export function Talk({ me, setMe }: PageProps) {
   const talking = useRef<Speaking>();
   const ear = useRef<Recognition>();
   const meter = useRef(0);
+  const ending = useRef(false);   // we are closing the live conversation ourselves
   const linesRef = useRef<Line[]>([]); linesRef.current = lines;
   const sceneRef = useRef<Scene>(scene); sceneRef.current = scene;
   const log = useRef<HTMLDivElement>(null);
@@ -48,7 +49,7 @@ export function Talk({ me, setMe }: PageProps) {
   function quiet() {
     cancelAnimationFrame(meter.current);
     talking.current?.stop(); ear.current?.stop();
-    const session = live.current; live.current = undefined;
+    const session = live.current; live.current = undefined; if (session) ending.current = true;
     session?.endSession().catch(() => {});
     setLiveOn(false); setPhase('idle'); mira.current?.setSpeaking(false);
   }
@@ -70,18 +71,36 @@ export function Talk({ me, setMe }: PageProps) {
     }
     try {
       const { Conversation } = await import('@elevenlabs/client');
+      let heard = false, told = false, why = '';     // has Mira made a sound yet; have we reported a problem; the last error from ElevenLabs
+      ending.current = false;
+      const report = (reason: string) => { if (!told) { told = true; api.talkProblem(`${reason}${why ? ` (${why})` : ''}; language ${lang}; scene ${scene}`).catch(() => {}); } };
       const conv = await Conversation.startSession({
         conversationToken: session.token,
         connectionType: 'webrtc',
         overrides: { agent: { prompt: { prompt: session.prompt }, firstMessage: session.firstMessage, ...(lang === 'el' ? { language: 'el' as const } : {}) } },
         onMessage: (m) => { if (m.message?.trim()) add({ me: (m.role ?? m.source) === 'user', text: m.message.trim() }); },
-        onModeChange: ({ mode }) => { const speaking = mode === 'speaking'; setPhase(speaking ? 'speaking' : 'listening'); mira.current?.setSpeaking(speaking); },
-        onDisconnect: () => { if (live.current) { live.current = undefined; cancelAnimationFrame(meter.current); setLiveOn(false); setPhase('idle'); mira.current?.setSpeaking(false); } },
-        onError: (message) => { console.error('Live voice error', message); },
+        onModeChange: ({ mode }) => { const speaking = mode === 'speaking'; if (speaking) heard = true; setPhase(speaking ? 'speaking' : 'listening'); mira.current?.setSpeaking(speaking); },
+        onDisconnect: (details) => {
+          if (live.current) { live.current = undefined; cancelAnimationFrame(meter.current); setLiveOn(false); setPhase('idle'); mira.current?.setSpeaking(false); }
+          if (heard || ending.current) return;
+          // closed before Mira made a sound: it never really started. Carry on with tap to talk and typing.
+          const d = details as { reason?: string; message?: string } | undefined;
+          report(`closed before speaking: ${String(d?.message ?? d?.reason ?? 'no reason')}`);
+          setLiveOff('live');
+          setError('Live voice did not start this time. Tap the microphone to speak, or type below: Mira will still answer out loud.');
+        },
+        onError: (message) => { why = String(message).slice(0, 160); console.error('Live voice error', message); },
       });
       live.current = conv as unknown as Live;
       setLiveOn(true); setPhase('listening');
-      const tick = () => { if (!live.current) return; try { mira.current?.level(live.current.getOutputVolume()); } catch { /* not ready yet */ } meter.current = requestAnimationFrame(tick); };
+      try { (conv as unknown as { setVolume?: (o: { volume: number }) => void }).setVolume?.({ volume: 1 }); } catch { /* older versions */ }
+      // connected, yet no sound after a while: tell the learner what to do, and tell the owner
+      setTimeout(() => {
+        if (live.current !== (conv as unknown as Live) || heard) return;
+        report('connected but no sound for 10 seconds');
+        setError('If you cannot hear Mira, check that your sound is on. You can also tap the button to end, then type below.');
+      }, 10000);
+      const tick = () => { if (!live.current) return; try { const v = live.current.getOutputVolume(); if (v > 0.02) heard = true; mira.current?.level(v); } catch { /* not ready yet */ } meter.current = requestAnimationFrame(tick); };
       tick();
       return true;
     } catch (e) {
@@ -132,6 +151,7 @@ export function Talk({ me, setMe }: PageProps) {
   }
 
   async function mic(ok = false) {
+    prime();   // inside the tap, so a spoken answer may be played a moment later
     if (liveOn) { quiet(); return; }                       // tap again to end a live conversation
     if (phase === 'listening') { ear.current?.stop(); return; }
     if (phase === 'connecting' || phase === 'thinking') return;
@@ -192,7 +212,7 @@ export function Talk({ me, setMe }: PageProps) {
             )}
             {error && <p class="error" role="alert">{error}</p>}
             {liveOff && liveOff !== 'live' && <p class="muted" style={{ fontSize: '14px' }}>{liveOff}</p>}
-            <form class="row" style={{ gap: '10px', marginTop: 'auto', flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); const t = text; setText(''); turn(t); }}>
+            <form class="row" style={{ gap: '10px', marginTop: 'auto', flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); prime(); const t = text; setText(''); turn(t); }}>
               <label for="say" style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' }}>Type what you would say</label>
               <input id="say" class="field" style={{ flex: 1, minWidth: 0 }} value={text} maxLength={400} placeholder="Or type here" onInput={(e) => setText((e.target as HTMLInputElement).value)} />
               <button class="btn" disabled={!text.trim() || phase === 'thinking' || phase === 'connecting'}>Send</button>

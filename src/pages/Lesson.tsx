@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../api';
 import { MiraHead, MiraStage, type MiraHandle } from '../components/Mira';
-import { speak, type Speaking } from '../components/speech';
+import { prime, speak, type Speaking } from '../components/speech';
 import { Link, StepTop } from '../components/ui';
 import { MAX_PROMPT_CHARS, lessonOf, type CourseId } from '../shared/course';
 import { lang, speechLocale, t } from '../i18n';
@@ -49,6 +49,7 @@ export function Lesson({ me, setMe, module, course }: PageProps & { module: numb
   const ear = useRef<Recognition>();
 
   async function ask(text: string) {
+    prime();   // inside the tap, so the spoken answer may be played when it arrives
     const q = text.trim();
     if (!q || asking) return;
     if (playing) pause();

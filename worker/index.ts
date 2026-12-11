@@ -387,6 +387,15 @@ app.post('/api/talk/session', async (c) => {
   return c.json({ token: data.token, ...talkScript(String(body.scenario ?? ''), langOf(c)) });
 });
 
+// The page tells us when a live conversation would not start or stayed silent, so the owner hears about it.
+app.post('/api/talk/problem', async (c) => {
+  const body = await c.req.json<{ reason?: string }>().catch(() => ({} as { reason?: string }));
+  const reason = String(body.reason ?? '').replace(/\s+/g, ' ').slice(0, 300) || 'no reason given';
+  console.error('Live voice problem reported by the page:', reason);
+  c.executionCtx.waitUntil(alert(c.env, 'voice', `a live conversation with Mira did not work in a learner's browser: ${reason}`));
+  return c.json({ ok: true });
+});
+
 // ---- role-play: Mira plays a character, or steps out of it to coach ----
 const MAX_TURNS = 16, MAX_TURN_CHARS = 400;
 app.post('/api/roleplay', async (c) => {

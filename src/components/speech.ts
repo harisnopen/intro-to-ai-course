@@ -28,11 +28,28 @@ export interface SpeakOptions {
 
 // One audio context for the page; browsers only allow it after a tap or click, which is when we speak.
 let ctx: AudioContext | undefined;
+const makeCtx = () => (ctx ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)());
+
+// Safari and phones only let a page make sound from inside a tap. An answer from the AI arrives a moment
+// after the tap, so `prime()` is called in the tap itself: it wakes the sound system and one audio player,
+// and the answer is then played through that same player.
+const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+let player: HTMLAudioElement | undefined, playerOwner: (() => void) | undefined;
+const sources = new WeakMap<HTMLAudioElement, MediaElementAudioSourceNode>();
+export function prime() {
+  try { const c = makeCtx(); if (c.state === 'suspended') void c.resume(); } catch { /* no Web Audio */ }
+  try { player ??= new Audio(); if (player.paused) { player.src = SILENCE; void player.play().catch(() => {}); } } catch { /* no audio element */ }
+  try { if ('speechSynthesis' in window && !speechSynthesis.speaking) speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch { /* no built-in voice */ }
+}
 function meter(audio: HTMLAudioElement, onLevel: (v: number) => void) {
   try {
-    ctx ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+    const ctx = makeCtx();
     if (ctx.state === 'suspended') void ctx.resume();
-    const source = ctx.createMediaElementSource(audio), analyser = ctx.createAnalyser();
+    // Sound sent through a sleeping context is never heard. Then play it directly; the mouth follows the words instead.
+    if (ctx.state !== 'running' && !sources.has(audio)) return () => {};
+    const source = sources.get(audio) ?? ctx.createMediaElementSource(audio), analyser = ctx.createAnalyser();
+    sources.set(audio, source);
+    try { source.disconnect(); } catch { /* was not connected */ }
     analyser.fftSize = 512;
     source.connect(analyser); analyser.connect(ctx.destination);
     const buf = new Uint8Array(analyser.fftSize);
@@ -45,7 +62,7 @@ function meter(audio: HTMLAudioElement, onLevel: (v: number) => void) {
       raf = requestAnimationFrame(tick);
     };
     tick();
-    return () => { cancelAnimationFrame(raf); onLevel(0); source.disconnect(); analyser.disconnect(); };
+    return () => { cancelAnimationFrame(raf); onLevel(0); try { source.disconnect(analyser); analyser.disconnect(); } catch { /* already apart */ } if (sources.has(audio)) try { source.connect(ctx.destination); } catch { /* fine */ } };
   } catch { return () => {}; }   // no Web Audio: the voice still plays, the mouth follows words instead
 }
 
@@ -53,7 +70,7 @@ export function speak(text: string, opts: SpeakOptions = {}): Speaking {
   const words = text.split(' ');
   const onWord = opts.onWord ?? (() => {});
   let stopped = false, timer: ReturnType<typeof setInterval> | undefined, audio: HTMLAudioElement | undefined;
-  let unmeter = () => {}, objectUrl = '', finish!: () => void;
+  let unmeter = () => {}, objectUrl = '', released = false, finish!: () => void;
   const done = new Promise<void>((ok) => { finish = ok; });
   const end = () => { if (timer) clearInterval(timer); unmeter(); if (objectUrl) URL.revokeObjectURL(objectUrl); finish(); };
 
@@ -78,7 +95,10 @@ export function speak(text: string, opts: SpeakOptions = {}): Speaking {
 
   const playFile = (src: string, starts?: number[]) => {
     if (stopped) return end();
-    audio = new Audio(src);
+    if (opts.live && player) {            // the player that was woken by the tap
+      playerOwner?.(); audio = player; audio.pause(); audio.src = src;
+      const mine = audio; playerOwner = () => { if (audio === mine && !released) { released = true; stopped = true; end(); } };
+    } else audio = new Audio(src);
     let last = -1, failed = false;
     const fallback = () => { if (failed) return; failed = true; unmeter(); browserVoice(); };
     audio.ontimeupdate = () => {
@@ -113,7 +133,7 @@ export function speak(text: string, opts: SpeakOptions = {}): Speaking {
     stop() {
       stopped = true;
       if (timer) clearInterval(timer);
-      audio?.pause();
+      if (!released) audio?.pause();
       try { window.speechSynthesis?.cancel(); } catch { /* not available */ }
       end();
     },

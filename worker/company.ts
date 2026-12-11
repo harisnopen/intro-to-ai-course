@@ -1,5 +1,6 @@
 // The company side: an admin area for the course owner and a read-only dashboard for each sponsor.
 // Registered before the learner sign-in check, because neither uses a learner's access code.
+import { voiceReport } from './voice';
 import { diagnose } from './ai';
 import { alert } from './alerts';
 import { usableColor } from '../src/shared/util';
@@ -217,6 +218,9 @@ admin.get('/requests', async (c) => {
 
 /** Asks the AI one tiny question in each of the ways the site tries, and reports what came back. */
 admin.get('/ai-test', async (c) => c.json({ report: await diagnose(c.env) }));
+
+/** Checks Mira's voice: spoken answers and the live conversation agent. */
+admin.get('/voice-test', async (c) => c.json({ report: await voiceReport(c.env) }));
 
 /** Sends a test message to wherever alerts go, so the owner can see that it arrives. */
 admin.post('/alert-test', async (c) => {

@@ -124,6 +124,16 @@ describe('the AI', () => {
     expect((await d('POST', '/api/talk/session', { scenario: 'chat' })).status).toBe(501);
     expect((await device()('POST', '/api/open/support-session')).status).toBe(501);
   });
+
+  it('takes a report that live voice failed, and checks the voice for the admin', async () => {
+    const d = device(); await d('POST', '/api/redeem', { code: codes[5] });
+    expect((await d('POST', '/api/talk/problem', { reason: 'closed before speaking' })).status).toBe(200);
+    expect((await device()('POST', '/api/talk/problem', { reason: 'x' })).status).toBe(401);
+    const r = await admin('GET', 'voice-test');
+    expect(r.status).toBe(200);
+    expect(r.data.report[0].ok).toBe(false);                      // no keys on the test machine
+    expect(r.data.report[0].detail).toContain('MISSING');
+  });
 });
 
 describe('code control', () => {

@@ -725,4 +725,8 @@ export const UI: Record<string, string> = {
   "“Welcome! [YOUR COMPANY] is happy to offer you this course. Enjoy getting to know AI.”": "«Καλώς ήρθατε! Η [Η ΕΤΑΙΡΕΙΑ ΣΑΣ] σας προσφέρει με χαρά αυτό το πρόγραμμα. Καλή γνωριμία με το AI.»",
   "Not a video course.": "Δεν είναι βιντεομάθημα.",
   "A conversation.": "Είναι συζήτηση.",
+  "Voice test finished.": "Ο έλεγχος της φωνής ολοκληρώθηκε.",
+  "Test Mira's voice": "Έλεγχος της φωνής της Mira",
+  "Live voice did not start this time. Tap the microphone to speak, or type below: Mira will still answer out loud.": "Η ζωντανή συνομιλία δεν ξεκίνησε αυτή τη φορά. Πάτησε το μικρόφωνο για να μιλήσεις ή γράψε παρακάτω: η Mira θα σου απαντήσει και πάλι φωναχτά.",
+  "If you cannot hear Mira, check that your sound is on. You can also tap the button to end, then type below.": "Αν δεν ακούς τη Mira, έλεγξε ότι ο ήχος σου είναι ανοιχτός. Μπορείς επίσης να πατήσεις το κουμπί για τερματισμό και να γράψεις παρακάτω.",
 };

@@ -9,12 +9,46 @@ import { Link } from './ui';
 type Line = { me: boolean; text: string };
 type Session = { endSession(): Promise<void>; sendUserMessage(text: string): void; sendContextualUpdate(text: string): void };
 
-/** Pointline's page script is added only when a help conversation starts, never on ordinary page views. */
-function loadPointline() {
-  if (document.querySelector('script[data-pointline]')) return;
-  const s = document.createElement('script');
-  s.src = 'https://app.pointline.ai/sdk.js'; s.async = true; s.dataset.pointline = '1';
-  document.head.appendChild(s);
+// ---- Pointline: lets the help assistant see the layout of the page and point at things ----
+// There is one Help widget, ours. Pointline's script is loaded without its own floating button
+// ("data-manual") when a help conversation starts, and only its consent prompts and highlights are shown.
+// The assistant gets a six-digit code from Pointline (through MCP) and says it; the page joins with that
+// code by itself, and the visitor still has to press Allow in Pointline's prompt.
+type Screen = { join(code: string): unknown; stop?(): unknown; unmount?(): unknown };
+type PointlineSdk = { mount(options: Record<string, unknown>): Screen };
+let screen: Promise<Screen | null> | undefined;
+
+/** Pointline draws inside its own box on the page; its launcher button is hidden there, everything else stays. */
+function hideLauncher() {
+  const root = document.querySelector('[data-browsemcp-root]')?.shadowRoot;
+  if (!root) return;
+  const hide = () => root.querySelectorAll<HTMLElement>('[data-browsemcp="launcher"], [data-browsemcp="join"]').forEach((el) => { el.style.display = 'none'; });
+  hide();
+  new MutationObserver(hide).observe(root, { childList: true, subtree: true });
+}
+
+function loadPointline(): Promise<Screen | null> {
+  return (screen ??= new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = 'https://app.pointline.ai/sdk.js'; s.async = true;
+    s.setAttribute('data-manual', ''); s.setAttribute('data-locale', lang);
+    s.onerror = () => resolve(null);
+    s.onload = () => {
+      try {
+        const sdk = (window as unknown as { BrowseMCP?: PointlineSdk }).BrowseMCP;
+        const handle = sdk?.mount({ locale: lang, onError: (e: unknown) => console.error('Pointline', e) }) ?? null;
+        hideLauncher();
+        resolve(handle);
+      } catch (e) { console.error('Pointline could not start', e); resolve(null); }
+    };
+    document.head.appendChild(s);
+  }));
+}
+
+/** "Your code is 4 8 2 - 9 1 3" -> "482913". Only a run of exactly six digits counts. */
+export function screenCode(text: string): string | null {
+  const m = text.replace(/(\d)[\s.\-–,]+(?=\d)/g, '$1').match(/(?<!\d)\d{6}(?!\d)/);
+  return m ? m[0] : null;
 }
 
 export function Support() {
@@ -26,6 +60,7 @@ export function Support() {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const session = useRef<Session>();
+  const joined = useRef(new Set<string>());   // screen-help codes already used in this conversation
   const log = useRef<HTMLDivElement>(null);
 
   useEffect(() => { api.contact().then((c) => setOn({ support: c.support, pointline: c.pointline })).catch(() => {}); return () => { void session.current?.endSession().catch(() => {}); }; }, []);
@@ -35,14 +70,21 @@ export function Support() {
     setBusy(true); setError('');
     try {
       const { token } = await api.supportSession();
-      if (on?.pointline) loadPointline();
+      if (on?.pointline) void loadPointline();
       const { Conversation } = await import('@elevenlabs/client');
       const conv = await Conversation.startSession({
         conversationToken: token,
         connectionType: 'webrtc',
         textOnly: kind === 'text',
         overrides: lang === 'el' ? { agent: { language: 'el' } } : undefined,
-        onMessage: (m) => { if (m.message?.trim()) setLines((l) => [...l, { me: (m.role ?? m.source) === 'user', text: m.message.trim() }]); },
+        onMessage: (m) => {
+          if (!m.message?.trim()) return;
+          const mine = (m.role ?? m.source) === 'user';
+          setLines((l) => [...l, { me: mine, text: m.message.trim() }]);
+          // when the assistant gives a screen-help code, connect this page with it straight away
+          const code = !mine && on?.pointline ? screenCode(m.message) : null;
+          if (code && !joined.current.has(code)) { joined.current.add(code); void loadPointline().then((p) => { try { p?.join(code); } catch (e) { console.error('Pointline join failed', e); } }); }
+        },
         onDisconnect: () => { session.current = undefined; setMode(''); },
         onError: (message) => console.error('Support assistant error', message),
       } as Parameters<typeof Conversation.startSession>[0]);
@@ -56,7 +98,11 @@ export function Support() {
     }
     setBusy(false);
   }
-  function stop() { const s = session.current; session.current = undefined; void s?.endSession().catch(() => {}); setMode(''); }
+  function stop() {
+    const s = session.current; session.current = undefined; void s?.endSession().catch(() => {}); setMode('');
+    // ending the conversation also ends screen help
+    joined.current.clear(); void screen?.then((p) => { try { p?.stop?.(); } catch { /* already stopped */ } });
+  }
   function send(e: Event) {
     e.preventDefault();
     const mine = text.trim();

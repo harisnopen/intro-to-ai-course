@@ -38,6 +38,14 @@
     "LEGAL_NAME": "",
     "LEGAL_ADDRESS": "",
     "PRIVACY_EMAIL": "",
+    // The help assistant (`npm run support-agent`), how many help conversations may start per day, and Pointline ("on" or empty).
+    "SUPPORT_AGENT_ID": "",
+    "SUPPORT_DAILY_CAP": "200",
+    "POINTLINE": "",
+    // Problems are emailed here (needs `npm run email`); a webhook is set with `npm run alerts`.
+    "ALERT_EMAIL": "",
+    // Forget learners not seen for this many days (30 or more). Empty keeps them until they delete their data.
+    "RETENTION_DAYS": "",
     "SALES_EMAIL": "",
     // Sender for sponsor sign-in emails, e.g. "Intro to AI <hello@yourdomain.com>" (`npm run email` sets it).
     "MAIL_FROM": "",

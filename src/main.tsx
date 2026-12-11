@@ -22,6 +22,7 @@ import { Course } from './pages/Course';
 import { SponsorEnter, SponsorLogin } from './pages/SponsorLogin';
 import { isCourse } from './shared/course';
 import { Legal } from './pages/Legal';
+import { Support } from './components/Support';
 import { isLegalPage } from './shared/legal';
 
 export interface PageProps { me: Me; setMe: (me: Me) => void }
@@ -70,6 +71,11 @@ function App() {
 function Root() {
   const [path, setPath] = useState(location.pathname);
   useEffect(() => onRoute(setPath), []);
+  // one main landmark and a skip link, so keyboard and screen-reader users reach the content directly
+  return <><a class="skip" href="#main">Skip to content</a><main id="main" tabIndex={-1}>{page(path)}</main>{path.split('/')[1] !== 'admin' && <Support />}</>;
+}
+
+function page(path: string) {
   const [, first, second, third] = path.split('/');
   if (first === 'admin') return <Admin />;
   if (first === 'legal' && isLegalPage(second)) return <Legal key={second} page={second} />;

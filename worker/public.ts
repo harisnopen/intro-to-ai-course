@@ -45,7 +45,32 @@ open.post('/request', async (c) => {
   return c.json({ ok: true, contact: c.env.SALES_EMAIL || null });
 });
 
-open.get('/contact', (c) => c.json({ email: c.env.SALES_EMAIL || null, price: c.env.PRICE_NOTE || null, legalName: c.env.LEGAL_NAME || null, legalAddress: c.env.LEGAL_ADDRESS || null, privacyEmail: c.env.PRIVACY_EMAIL || c.env.SALES_EMAIL || null }));
+/** For uptime monitors: answers 200 when the site and its database work. */
+open.get('/health', async (c) => {
+  try { await c.env.DB.prepare('SELECT 1').first(); return c.json({ ok: true }); } catch { return c.json({ ok: false }, 503); }
+});
+
+open.get('/contact', (c) => c.json({ email: c.env.SALES_EMAIL || null, price: c.env.PRICE_NOTE || null, legalName: c.env.LEGAL_NAME || null, legalAddress: c.env.LEGAL_ADDRESS || null, privacyEmail: c.env.PRIVACY_EMAIL || c.env.SALES_EMAIL || null,
+  support: Boolean(c.env.ELEVENLABS_API_KEY && c.env.SUPPORT_AGENT_ID), pointline: c.env.POINTLINE === 'on' }));
+
+/**
+ * Starts a conversation with the help assistant. Open to everyone, because people who cannot sign in need help most,
+ * so it is limited twice: a few starts per address per hour, and a total per day.
+ */
+open.post('/support-session', async (c) => {
+  const env = c.env;
+  if (!env.ELEVENLABS_API_KEY || !env.SUPPORT_AGENT_ID) return c.json({ error: 'Help is not set up.' }, 501);
+  const ip = c.req.header('cf-connecting-ip') ?? 'local', hour = Math.floor(Date.now() / 3600000);
+  // stored in the per-minute table with the hour as its number; the daily tidy-up removes it
+  const mine = await env.DB.prepare('INSERT INTO redeem_attempts (ip, minute, count) VALUES (?, ?, 1) ON CONFLICT (ip, minute) DO UPDATE SET count = count + 1 RETURNING count').bind(`help:${ip}`, hour * 60).first<{ count: number }>();
+  if ((mine?.count ?? 0) > 5) return c.json({ error: 'You have started several help conversations. Please try again in an hour.' }, 429);
+  const all = await env.DB.prepare('INSERT INTO ai_usage (learner_id, day, count) VALUES (?, ?, 1) ON CONFLICT (learner_id, day) DO UPDATE SET count = count + 1 RETURNING count').bind('support', new Date().toISOString().slice(0, 10)).first<{ count: number }>();
+  if ((all?.count ?? 0) > Number(env.SUPPORT_DAILY_CAP ?? '200')) return c.json({ error: 'The help assistant is busy today. Please try again tomorrow.' }, 429);
+  const res = await fetch(`https://api.elevenlabs.io/v1/convai/conversation/token?agent_id=${encodeURIComponent(env.SUPPORT_AGENT_ID)}`, { headers: { 'xi-api-key': env.ELEVENLABS_API_KEY } });
+  const data = (await res.json().catch(() => ({}))) as { token?: string };
+  if (!res.ok || !data.token) { console.error('ElevenLabs support token answered', res.status); return c.json({ error: 'The assistant is not available right now. Please try again later.' }, 502); }
+  return c.json({ token: data.token });
+});
 
 /**
  * Sponsor sign-in: emails a one-time link to the address saved for a sponsor.

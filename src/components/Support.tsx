@@ -1,0 +1,109 @@
+// The Help button on every page: a support assistant (an ElevenLabs agent) that answers questions about
+// using the platform, by typing or by voice. If Pointline is switched on, the assistant can also point at
+// things on the page, but only after the visitor allows it in Pointline's own prompt.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { api } from '../api';
+import { lang, t } from '../i18n';
+import { Link } from './ui';
+
+type Line = { me: boolean; text: string };
+type Session = { endSession(): Promise<void>; sendUserMessage(text: string): void; sendContextualUpdate(text: string): void };
+
+/** Pointline's page script is added only when a help conversation starts, never on ordinary page views. */
+function loadPointline() {
+  if (document.querySelector('script[data-pointline]')) return;
+  const s = document.createElement('script');
+  s.src = 'https://app.pointline.ai/sdk.js'; s.async = true; s.dataset.pointline = '1';
+  document.head.appendChild(s);
+}
+
+export function Support() {
+  const [on, setOn] = useState<{ support: boolean; pointline: boolean } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<'' | 'text' | 'voice'>('');
+  const [busy, setBusy] = useState(false);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const session = useRef<Session>();
+  const log = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { api.contact().then((c) => setOn({ support: c.support, pointline: c.pointline })).catch(() => {}); return () => { void session.current?.endSession().catch(() => {}); }; }, []);
+  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [lines]);
+
+  async function start(kind: 'text' | 'voice') {
+    setBusy(true); setError('');
+    try {
+      const { token } = await api.supportSession();
+      if (on?.pointline) loadPointline();
+      const { Conversation } = await import('@elevenlabs/client');
+      const conv = await Conversation.startSession({
+        conversationToken: token,
+        connectionType: 'webrtc',
+        textOnly: kind === 'text',
+        overrides: lang === 'el' ? { agent: { language: 'el' } } : undefined,
+        onMessage: (m) => { if (m.message?.trim()) setLines((l) => [...l, { me: (m.role ?? m.source) === 'user', text: m.message.trim() }]); },
+        onDisconnect: () => { session.current = undefined; setMode(''); },
+        onError: (message) => console.error('Support assistant error', message),
+      } as Parameters<typeof Conversation.startSession>[0]);
+      session.current = conv as unknown as Session;
+      // tell the assistant where the visitor is, so "this page" means something; nothing personal is sent
+      session.current.sendContextualUpdate(`The visitor is on the page "${location.pathname.replace(/[0-9a-f]{16,}/gi, '…')}" and uses the site in ${lang === 'el' ? 'Greek' : 'English'}.`);
+      setMode(kind);
+    } catch (e) {
+      console.error(e);
+      setError((e as { status?: number }).status ? (e as Error).message : kind === 'voice' ? 'The assistant could not use your microphone. Allow it in your browser, or chat by typing.' : 'The assistant is not available right now. Please try again later.');
+    }
+    setBusy(false);
+  }
+  function stop() { const s = session.current; session.current = undefined; void s?.endSession().catch(() => {}); setMode(''); }
+  function send(e: Event) {
+    e.preventDefault();
+    const mine = text.trim();
+    if (!mine || !session.current) return;
+    session.current.sendUserMessage(mine); setLines((l) => [...l, { me: true, text: mine }]); setText('');
+  }
+
+  if (!on?.support) return null;
+  return (
+    <div class="support no-print">
+      {open && (
+        <div class="panel" role="dialog" aria-label={t('Help')}>
+          <div class="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'nowrap' }}>
+            <b style={{ fontFamily: 'var(--display)', fontSize: '18px' }}>Help</b>
+            <button class="plain" onClick={() => { stop(); setOpen(false); }}>Close</button>
+          </div>
+          {!mode && (
+            <div class="col" style={{ gap: '12px' }}>
+              <p style={{ margin: 0 }}>Ask our help assistant about access codes, the course, certificates or your sponsor dashboard. It is an AI, not a person.</p>
+              <p class="muted" style={{ margin: 0, fontSize: '13px' }}>What you type or say goes to our provider, ElevenLabs, to answer you, and may be kept there. Do not share your access code or private details.{on.pointline ? ` ${t('If you allow it when asked, the assistant can also see the layout of this page and point at things on it.')}` : ''} <Link to="/legal/privacy">Privacy policy</Link></p>
+              <div class="row" style={{ gap: '8px' }}>
+                <button class="btn" disabled={busy} onClick={() => start('text')}>Chat by typing</button>
+                <button class="btn ghost" disabled={busy} onClick={() => start('voice')}>Talk instead</button>
+              </div>
+            </div>
+          )}
+          {mode && (
+            <>
+              <div class="chatlog" ref={log} aria-live="polite" style={{ maxHeight: '300px', minHeight: '120px' }}>
+                {lines.length === 0 && <div class="bubble muted">{mode === 'voice' ? 'Listening. Just say what you need.' : 'Type your question below.'}</div>}
+                {lines.map((l) => <div class={`bubble ${l.me ? 'me' : ''}`} data-keep>{l.text}</div>)}
+              </div>
+              <form class="row" style={{ gap: '8px', flexWrap: 'nowrap' }} onSubmit={send}>
+                <label for="sup" style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' }}>Your question</label>
+                <input id="sup" class="field" style={{ flex: 1, minWidth: 0 }} value={text} maxLength={400} placeholder="Your question" onInput={(e) => setText((e.target as HTMLInputElement).value)} />
+                <button class="btn" disabled={!text.trim()}>Send</button>
+              </form>
+              <button class="plain" style={{ alignSelf: 'flex-start' }} onClick={stop}>End this conversation</button>
+            </>
+          )}
+          {error && <p class="error" role="alert">{error}</p>}
+        </div>
+      )}
+      <button class="fab" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 114 2c-.8.6-1.5 1.1-1.5 2.2M12 17h.01" /></svg>
+        Help
+      </button>
+    </div>
+  );
+}

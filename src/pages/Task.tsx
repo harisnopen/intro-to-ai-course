@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { api } from '../api';
 import { MiraHead } from '../components/Mira';
 import { Back, Link, StepTop } from '../components/ui';
-import { MAX_PROMPT_CHARS, MODULES, PRIVACY_TASK, TASKS, TEACH, WORLDS, type TaskDef } from '../shared/course';
+import { MAX_PROMPT_CHARS, MODULES, PRIVACY_TASK, TASKS, TEACH, WORLDS, passMark, type TaskDef } from '../shared/course';
 import type { PageProps } from '../main';
 import { t } from '../i18n';
 import { NewBadge } from '../components/Badge';
@@ -51,6 +51,8 @@ export function Choose({ me, setMe, module, task, bonus }: P & { task: Extract<T
   const total = task.rounds.length, finished = round >= total;
   const r = task.rounds[Math.min(round, total - 1)];
   const answered = picked >= 0;
+  // the privacy check is for fun; every other task needs most answers right to count
+  const need = bonus?.item === 'bonus.privacy' ? 0 : passMark(total), passed = score >= need;
 
   function pick(i: number) { if (!answered) { setPicked(i); if (i === r.good) setScore(score + 1); } }
   function forward() {
@@ -86,9 +88,20 @@ export function Choose({ me, setMe, module, task, bonus }: P & { task: Extract<T
               </div>
               <button class="btn" onClick={forward}>{round === total - 1 ? 'Finish' : 'Next'}</button>
             </div>
-          : <p class="muted" style={{ fontSize: '15px' }}>Tap your answer. You can't lose points here.</p>}
+          : <p class="muted" style={{ fontSize: '15px' }}>{need ? t('Tap your answer. You need {need} of {total} right to pass, and you can always try again.', { need, total }) : "Tap your answer. You can't lose points here."}</p>}
       </>}
-      {finished && <Finished module={module} title={score === total ? 'A perfect round' : "You've got the idea"} text={`${t('You got {score} of {total} right.', { score, total })} ${t(task.wrapUp)}`} again={() => { setRound(0); setPicked(-1); setScore(0); }} to={bonus ? bonus.next ?? { to: '/home', label: 'Back to my course' } : undefined} badge={bonus || module === 3 ? undefined : module} />}
+      {finished && passed && <Finished module={module} title={score === total ? 'A perfect round' : "You've got the idea"} text={`${t('You got {score} of {total} right.', { score, total })} ${t(task.wrapUp)}`} again={() => { setRound(0); setPicked(-1); setScore(0); }} to={bonus ? bonus.next ?? { to: '/home', label: 'Back to my course' } : undefined} badge={bonus || module === 3 ? undefined : module} />}
+      {finished && !passed && (
+        <div class="card" style={{ alignItems: 'center', textAlign: 'center', padding: '56px 32px' }} role="status">
+          <MiraHead size={96} />
+          <h2 style={{ fontSize: '30px' }}>Almost there</h2>
+          <p class="muted" style={{ fontSize: '17px', maxWidth: '54ch' }}>{t('You got {score} of {total} right. You need {need} to pass this task, and you can try as often as you like.', { score, total, need })} {t(task.wrapUp)}</p>
+          <div class="row" style={{ gap: '12px', justifyContent: 'center' }}>
+            <button class="btn" onClick={() => { setRound(0); setPicked(-1); setScore(0); }}>Try again</button>
+            <Link to={bonus?.back ?? `/lesson/${module}`} class="btn ghost">Watch the lesson again</Link>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

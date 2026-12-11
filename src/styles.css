@@ -306,3 +306,14 @@ a.ready { display: flex; align-items: center; gap: 14px; text-decoration: none; 
 .codecard.compact .btn { min-height: 44px; padding: 0 12px; font-size: 14px; flex: 1 1 auto; }
 .btn.danger { background: #B42318; color: #fff; }
 details.help summary { cursor: pointer; font-size: 14px; font-weight: 500; color: var(--accent-ink); padding: 8px 0; }
+.remind { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; background: none; border: 0; padding: 0; color: var(--night-accent); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* help assistant */
+.support { position: fixed; right: 18px; bottom: 18px; z-index: 30; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.support .fab { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 6px 20px rgba(15, 23, 40, 0.14); }
+.support .panel { width: min(380px, calc(100vw - 36px)); max-height: min(560px, calc(100vh - 110px)); overflow-y: auto; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 12px 36px rgba(15, 23, 40, 0.2); }
+
+/* accessibility: skip link and main landmark */
+.skip { position: absolute; left: 12px; top: -60px; z-index: 50; background: var(--ink); color: #fff; padding: 12px 16px; border-radius: 10px; font-weight: 600; text-decoration: none; }
+.skip:focus { top: 12px; }
+main:focus { outline: none; }

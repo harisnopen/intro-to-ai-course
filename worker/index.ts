@@ -1,10 +1,11 @@
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { admin, sponsor } from './company';
-import { COURSE_IDS, EXTRA_ITEM, GOALS, MAX_PROMPT_CHARS, PACES, REQUIRED, ROLEPLAYS, WORLDS, courseItems, isCourse, lessonOf, type CourseId, type Lang, type Me, type Prefs, type RoleplayId } from '../src/shared/course';
+import { COURSE_IDS, EXTRA_ITEM, PASS, GOALS, MAX_PROMPT_CHARS, PACES, REQUIRED, ROLEPLAYS, WORLDS, courseItems, isCourse, lessonOf, type CourseId, type Lang, type Me, type Prefs, type RoleplayId } from '../src/shared/course';
 import { tr } from '../src/shared/el';
 import { open } from './public';
 import { runModel, type Turn } from './ai';
+import { alert, daily } from './alerts';
 
 export interface Env {
   DB: D1Database;
@@ -35,6 +36,15 @@ export interface Env {
   MOCK_AI?: string;
   /** How many devices one access code can be signed in on at once. Signing in on one more signs out the oldest. */
   MAX_DEVICES?: string;
+  /** The help assistant: a second ElevenLabs agent (`npm run support-agent`), its daily limit, and Pointline ("on" to let it point at the page). */
+  SUPPORT_AGENT_ID?: string;
+  SUPPORT_DAILY_CAP?: string;
+  POINTLINE?: string;
+  /** Where problems are reported: a secret web address (`npm run alerts`) and/or an email address. */
+  ALERT_WEBHOOK?: string;
+  ALERT_EMAIL?: string;
+  /** Forget learners not seen for this many days (30 or more). Empty: keep until they delete their data. */
+  RETENTION_DAYS?: string;
   /** Who runs the site, shown on the privacy and terms pages. */
   LEGAL_NAME?: string;
   LEGAL_ADDRESS?: string;
@@ -211,6 +221,9 @@ app.post('/api/progress', async (c) => {
   const body = await c.req.json<{ item?: string; score?: number }>().catch(() => ({} as { item?: string; score?: number }));
   if (!/^m[1-6]\.(lesson|task|playground)$/.test(body.item ?? '') && !EXTRA_ITEM.test(body.item ?? '')) return c.json({ error: 'Unknown step.' }, 400);
   const score = Number.isInteger(body.score) ? body.score! : null;
+  // a task with right and wrong answers counts only once the pass mark is reached; the learner can try again
+  const need = PASS[body.item!];
+  if (need !== undefined && (score === null || score < need)) return c.json(await loadMe(c.env, l));
   await c.env.DB.prepare(
     'INSERT INTO progress (learner_id, item, score) VALUES (?, ?, ?) ON CONFLICT (learner_id, item) DO UPDATE SET score = MAX(COALESCE(score, 0), COALESCE(excluded.score, 0))',
   ).bind(l.id, body.item, score).run();
@@ -270,6 +283,7 @@ function aiRoute(system: (module: number, lang: Lang, course: CourseId | null) =
       return c.json({ answer: await runModel(c.env, system(Number(body.module) || 3, lang, isCourse(body.course) ? body.course : null) + inLang(lang), text, maxTokens), aiLeftToday: budget.left });
     } catch (e) {
       console.error('AI call failed', e);
+      c.executionCtx.waitUntil(alert(c.env, 'ai', `the AI did not answer a learner. ${String((e as Error)?.message ?? e).slice(0, 400)}`));
       return c.json({ error: 'The AI did not answer. Try again in a moment.', aiLeftToday: budget.left }, 502);
     }
   };
@@ -304,6 +318,7 @@ app.post('/api/talk/session', async (c) => {
   const data = (await res.json().catch(() => ({}))) as { token?: string };
   if (!res.ok || !data.token) {
     console.error('ElevenLabs token request answered', res.status, JSON.stringify(data).slice(0, 300));
+    c.executionCtx.waitUntil(alert(c.env, 'voice', `ElevenLabs refused to start a live conversation (status ${res.status}).`));
     return c.json({ error: 'Live voice is unavailable right now.' }, 502);
   }
   return c.json({ token: data.token, ...talkScript(String(body.scenario ?? ''), langOf(c)) });
@@ -375,6 +390,7 @@ app.post('/api/speak', async (c) => {
   });
   if (!res.ok || !res.body) {
     console.error('ElevenLabs answered', res.status, (await res.text().catch(() => '')).slice(0, 300));
+    c.executionCtx.waitUntil(alert(c.env, 'voice', `ElevenLabs did not produce speech (status ${res.status}).`));
     return c.json({ error: 'Voice is unavailable right now.' }, 502);
   }
   return new Response(res.body, { headers: { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' } });
@@ -382,4 +398,15 @@ app.post('/api/speak', async (c) => {
 
 app.all('/api/*', (c) => c.json({ error: 'Not found.' }, 404));
 
-export default app;
+// Anything unexpected: tell the owner, and give the visitor a plain message.
+app.onError((err, c) => {
+  console.error('Unhandled error', err);
+  c.executionCtx.waitUntil(alert(c.env, 'error', `an error on ${new URL(c.req.url).pathname}: ${String(err?.message ?? err).slice(0, 300)}`));
+  return c.json({ error: 'Something went wrong. Try again.' }, 500);
+});
+
+export default {
+  fetch: app.fetch,
+  /** Once a day: check the AI, tidy up, and apply the retention period if one is set. */
+  scheduled: (_event: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(daily(env)),
+};

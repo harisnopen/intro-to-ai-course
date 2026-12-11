@@ -75,7 +75,7 @@ export function Landing({ onIn }: { onIn: (me: Me) => void }) {
           ['A guide who talks with you', 'Mira presents every lesson, and answers your questions as you go.'],
           ['Learn by doing', 'Every lesson ends with a small task. You get feedback on the spot.'],
           ['A safe playground', 'Write real prompts to a real AI and watch your answers improve as you add detail.'],
-        ].map(([t, d]) => <div class="card"><h3 style={{ fontSize: '19px' }}>{t}</h3><p class="muted" style={{ fontSize: '15px' }}>{d}</p></div>)}
+        ].map(([t, d]) => <div class="card"><h2 style={{ fontSize: '19px' }}>{t}</h2><p class="muted" style={{ fontSize: '15px' }}>{d}</p></div>)}
       </div>
 
       <div id="companies" class="card" style={{ background: 'var(--accent-tint)', borderColor: 'transparent', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>

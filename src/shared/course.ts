@@ -309,3 +309,13 @@ export const COURSE_IDS = Object.keys(COURSES) as CourseId[];
 export const courseItems = (id: CourseId): string[] => COURSES[id].modules.flatMap((_, i) => [`${id}.${i + 1}.lesson`, `${id}.${i + 1}.task`]);
 export const coursePath = (item: string) => { const [c, n, step] = item.split('.'); return `/course/${c}/${step}/${n}`; };
 export const isCourse = (x: string | undefined): x is CourseId => Boolean(x) && x! in COURSES;
+
+// ---- pass mark: a task with right and wrong answers only counts once enough of them are right ----
+/** Share of answers that must be right. Learners can retry as often as they like. */
+export const PASS_SHARE = 0.6;
+export const passMark = (rounds: number) => Math.ceil(rounds * PASS_SHARE);
+/** Progress item -> the lowest score that counts as done. Tasks without right and wrong answers are not listed. */
+export const PASS: Record<string, number> = Object.fromEntries([
+  ...Object.entries(TASKS).flatMap(([m, task]) => (task.kind === 'choose' ? [[`m${m}.task`, passMark(task.rounds.length)]] : [])),
+  ...COURSE_IDS.flatMap((id) => COURSES[id].modules.map((mod, i) => [`${id}.${i + 1}.task`, passMark(mod.task.rounds.length)])),
+]);

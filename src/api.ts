@@ -47,7 +47,9 @@ export const api = {
   sponsorLink: (email: string) => call<{ ok: true }>('POST', 'open/sponsor-link', { email }),
   sponsorEnter: (token: string) => call<{ dashboard: string }>('POST', 'open/sponsor-enter', { token }),
   request: (form: Record<string, unknown>) => call<{ ok: true; contact: string | null }>('POST', 'open/request', form),
-  contact: () => call<{ email: string | null; price: string | null; legalName: string | null; legalAddress: string | null; privacyEmail: string | null }>('GET', 'open/contact'),
+  contact: () => call<{ email: string | null; price: string | null; legalName: string | null; legalAddress: string | null; privacyEmail: string | null; support: boolean; pointline: boolean }>('GET', 'open/contact'),
+  /** Starts a conversation with the help assistant. */
+  supportSession: () => call<{ token: string }>('POST', 'open/support-session'),
   /** Deletes the learner and everything saved about them. */
   deleteMe: () => call<{ ok: true }>('DELETE', 'me'),
 };

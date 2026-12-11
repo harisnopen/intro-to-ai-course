@@ -6,3 +6,4 @@ codes-*.csv
 .deploy.json
 wrangler.deploy.jsonc
 public/audio
+backups/

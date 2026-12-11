@@ -17,6 +17,8 @@
     { "binding": "DB", "database_name": "intro-to-ai", "database_id": "SET_BY_GO_LIVE", "migrations_dir": "migrations" }
   ],
   "ai": { "binding": "AI" },
+  // Once a day at 06:00 UTC: AI health check and housekeeping (worker/alerts.ts).
+  "triggers": { "crons": ["0 6 * * *"] },
   "vars": {
     // Any Workers AI text model. Checked against Cloudflare's model list on 2026-12-10.
     "AI_MODEL": "@cf/zai-org/glm-4.7-flash",
@@ -39,6 +41,14 @@
     "LEGAL_NAME": "",
     "LEGAL_ADDRESS": "",
     "PRIVACY_EMAIL": "",
+    // The help assistant (`npm run support-agent`), how many help conversations may start per day, and Pointline ("on" or empty).
+    "SUPPORT_AGENT_ID": "",
+    "SUPPORT_DAILY_CAP": "200",
+    "POINTLINE": "",
+    // Problems are emailed here (needs `npm run email`); a webhook is set with `npm run alerts`.
+    "ALERT_EMAIL": "",
+    // Forget learners not seen for this many days (30 or more). Empty keeps them until they delete their data.
+    "RETENTION_DAYS": "",
     "SALES_EMAIL": "",
     // Sender for sponsor sign-in emails, e.g. "Intro to AI <hello@yourdomain.com>" (`npm run email` sets it).
     "MAIL_FROM": "",

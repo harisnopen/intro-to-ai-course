@@ -6,6 +6,32 @@ import { COURSES, COURSE_IDS, MODULES, REQUIRED, WORLDS, courseItems, coursePath
 import type { PageProps } from '../main';
 import { lang, locale, t } from '../i18n';
 
+/**
+ * A calendar file with a repeating reminder that fits the learner's chosen pace.
+ * It is made in the browser and saved to their own calendar: we never learn an email address or phone number.
+ */
+function reminderFile(pace: string | undefined) {
+  const weekend = pace === 'weekend', long = pace === 'daily15';
+  const first = new Date(Date.now() + 86400000);
+  if (weekend) while (first.getDay() !== 6) first.setDate(first.getDate() + 1);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const day = `${first.getFullYear()}${pad(first.getMonth() + 1)}${pad(first.getDate())}`, hour = weekend ? '10' : '19';
+  const title = t(weekend ? 'Intro to AI with Mira: this weekend\'s session' : long ? 'Intro to AI with Mira: 15 minutes' : 'Intro to AI with Mira: 5 minutes');
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Intro to AI//Reminder//EN', 'BEGIN:VEVENT',
+    `UID:reminder-${Date.now()}@${location.host}`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
+    `DTSTART:${day}T${hour}0000`, `DURATION:PT${weekend ? 30 : long ? 15 : 5}M`,
+    `RRULE:${weekend ? 'FREQ=WEEKLY;COUNT=8' : 'FREQ=DAILY;COUNT=30'}`,
+    `SUMMARY:${title}`, `DESCRIPTION:${t('Continue your course')}: ${location.origin}`, `URL:${location.origin}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR',
+  ];
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' }));
+  link.download = 'intro-to-ai-reminder.ics';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+}
+
 /** Monday to Sunday of this week (the server's days), with the daily challenges done. */
 function weekOf(done: string[]) {
   const now = new Date(), today = now.toISOString().slice(0, 10);
@@ -161,6 +187,10 @@ export function Home({ me }: PageProps) {
               <Link to="/daily" class="btn light">{doneToday ? 'Do it again' : "Start today's challenge"}</Link>
               <span class="muted" style={{ fontSize: '14px' }}>{doneToday ? 'Done for today. A new one tomorrow.' : 'A new prompt every day'}</span>
             </div>
+            <button class="remind" onClick={() => reminderFile(me.prefs.pace)} title="Saves a repeating reminder to your own calendar. We do not need your email or phone number.">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+              Add a reminder to my calendar
+            </button>
           </div>
 
           <div class="col acts">

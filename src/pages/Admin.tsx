@@ -91,6 +91,7 @@ export function Admin() {
       <div class="card">
         <div class="row" style={{ alignItems: 'center', gap: '12px' }}>
           <button class="btn ghost" disabled={busy} onClick={() => act(async () => { setAiReport((await call<{ report: { way: string; ok: boolean; ms: number; detail: string }[] }>(token, 'GET', 'ai-test')).report); return 'AI test finished.'; })}>Test the AI</button>
+          <button class="btn ghost" disabled={busy} onClick={() => act(async () => { await call(token, 'POST', 'alert-test'); return 'Test alert sent. Check that it arrived.'; })}>Send a test alert</button>
           <span class="muted" style={{ fontSize: '14px' }}>Asks the AI one small question in each way the site tries. Use it when learners see “The AI did not answer”.</span>
         </div>
         {aiReport && <ul style={{ margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '14px' }}>{aiReport.map((r) => <li><b>{r.ok ? 'Works' : 'Fails'}</b> · {r.way} · {r.ms} ms<br /><span class="muted" style={{ overflowWrap: 'anywhere' }}>{r.detail}</span></li>)}</ul>}

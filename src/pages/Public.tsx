@@ -56,7 +56,7 @@ export function Companies() {
           ['1. You get codes', 'We create a batch of access codes for you, as many as you need, with your logo on the course.'],
           ['2. You hand them out', 'By email, on a card, at an event. A ready-made launch kit gives you the words and a poster.'],
           ['3. You see the impact', 'A private dashboard shows codes used, modules finished and learner feedback. No personal data.'],
-        ].map(([t, d]) => <div class="card"><h3 style={{ fontSize: '19px' }}>{t}</h3><p class="muted" style={{ fontSize: '15px' }}>{d}</p></div>)}
+        ].map(([t, d]) => <div class="card"><h2 style={{ fontSize: '19px' }}>{t}</h2><p class="muted" style={{ fontSize: '15px' }}>{d}</p></div>)}
       </div>
 
       <div class="row">

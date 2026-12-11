@@ -40,6 +40,10 @@ export function writeDeployConfig() {
   setVar('ELEVENLABS_AGENT_ID', local.agentId);
   setVar('SALES_EMAIL', local.salesEmail);
   setVar('MAIL_FROM', local.mailFrom);
+  setVar('SUPPORT_AGENT_ID', local.supportAgentId);
+  setVar('POINTLINE', local.pointline);
+  setVar('ALERT_EMAIL', local.alertEmail);
+  setVar('RETENTION_DAYS', local.retentionDays);
   setVar('LEGAL_NAME', local.legalName);
   setVar('LEGAL_ADDRESS', local.legalAddress);
   setVar('PRIVACY_EMAIL', local.privacyEmail);

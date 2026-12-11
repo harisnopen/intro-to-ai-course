@@ -1,6 +1,7 @@
 // The company side: an admin area for the course owner and a read-only dashboard for each sponsor.
 // Registered before the learner sign-in check, because neither uses a learner's access code.
 import { diagnose } from './ai';
+import { alert } from './alerts';
 import { Hono, type Context } from 'hono';
 import type { Env } from './index';
 import { COURSES, COURSE_IDS, MODULES, REQUIRED, courseItems } from '../src/shared/course';
@@ -209,6 +210,12 @@ admin.get('/requests', async (c) => {
 
 /** Asks the AI one tiny question in each of the ways the site tries, and reports what came back. */
 admin.get('/ai-test', async (c) => c.json({ report: await diagnose(c.env) }));
+
+/** Sends a test message to wherever alerts go, so the owner can see that it arrives. */
+admin.post('/alert-test', async (c) => {
+  const sent = await alert(c.env, 'test', 'this is a test alert. If you can read it, alerts are working.', true);
+  return sent ? c.json({ ok: true }) : c.json({ error: 'No alert address is set yet. Run `npm run alerts`, or set alertEmail after `npm run email`.' }, 400);
+});
 
 admin.get('/feedback', async (c) => {
   const [sum, comments] = await Promise.all([

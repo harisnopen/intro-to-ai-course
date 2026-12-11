@@ -37,7 +37,7 @@ npm run dev:offline                                # http://localhost:8787, cann
 
 ## Put it online
 
-The `intro-to-ai` database already exists in the HÄST Cloudflare account, with the schema applied; its id is in `wrangler.jsonc`.
+The `intro-to-ai` database already exists in the Sirens Cloudflare account, with the schema applied; its id is in `wrangler.jsonc`.
 
 Either connect this repository in the Cloudflare dashboard (Workers & Pages, Create, Import a repository; build command `npm run build`, deploy command `npx wrangler deploy`), so every push to `main` deploys, or deploy from your computer:
 

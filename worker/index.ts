@@ -15,6 +15,10 @@ export interface Env {
   ELEVENLABS_VOICE_ID?: string;
   ELEVENLABS_MODEL?: string;
   VOICE_DAILY_CAP?: string;
+  /** ElevenLabs agent for live voice conversations (`npm run agent` creates it). */
+  ELEVENLABS_AGENT_ID?: string;
+  /** Live voice conversations each learner may start per day. */
+  TALK_DAILY_CAP?: string;
   /** Password for /admin. Set with `npx wrangler secret put ADMIN_TOKEN`; the admin area is off without it. */
   ADMIN_TOKEN?: string;
   /** Shown on the page for companies. */
@@ -222,12 +226,44 @@ function aiRoute(system: (module: number) => string, maxTokens: number) {
 app.post('/api/ask', aiRoute((module) => `${MIRA}\n\n${lessonFor(module).summary}`, 300));
 app.post('/api/playground', aiRoute(() => PLAYGROUND, 450));
 
+// ---- talk to Mira: a live voice conversation through an ElevenLabs agent ----
+const SPOKEN = 'You are speaking out loud in a live voice conversation, so use short, natural sentences, no lists and no symbols. Keep each turn under 45 words and stop to let the learner speak.';
+/** What Mira is told for a conversation: herself, or a character from the role-plays. */
+function talkScript(scenario: string) {
+  const scene = ROLEPLAYS[scenario as RoleplayId];
+  if (!scene) return { prompt: `${MIRA}\n\n${SPOKEN}`, firstMessage: "Hi, I'm Mira. Ask me anything about AI." };
+  return {
+    prompt: `This is a practice role-play inside a beginners' course. ${scene.persona}\nSituation: ${scene.scene} The learner plays ${scene.you}. Stay in character. Never ask for real personal details. If the learner says something harmful or off-topic, gently bring the conversation back to the situation.\n\n${SPOKEN}`,
+    firstMessage: scene.opening,
+  };
+}
+
+app.post('/api/talk/session', async (c) => {
+  const env = c.env, l = c.get('learner');
+  if (!env.ELEVENLABS_API_KEY || !env.ELEVENLABS_AGENT_ID) return c.json({ error: 'Live voice is not set up.' }, 501);
+  const body = await c.req.json<{ scenario?: string }>().catch(() => ({} as { scenario?: string }));
+  // Each conversation is paid for by the minute, so learners get a few per day.
+  const cap = Number(env.TALK_DAILY_CAP ?? '5');
+  const used = await env.DB.prepare(
+    'INSERT INTO ai_usage (learner_id, day, count) VALUES (?, ?, 1) ON CONFLICT (learner_id, day) DO UPDATE SET count = count + 1 RETURNING count',
+  ).bind(l.id, `talk:${today()}`).first<{ count: number }>();
+  if ((used?.count ?? 1) > cap) return c.json({ error: "You've had today's live conversations. You can keep going by tapping to talk or typing." }, 429);
+  const res = await fetch(`https://api.elevenlabs.io/v1/convai/conversation/token?agent_id=${encodeURIComponent(env.ELEVENLABS_AGENT_ID)}`, { headers: { 'xi-api-key': env.ELEVENLABS_API_KEY } });
+  const data = (await res.json().catch(() => ({}))) as { token?: string };
+  if (!res.ok || !data.token) {
+    console.error('ElevenLabs token request answered', res.status, JSON.stringify(data).slice(0, 300));
+    return c.json({ error: 'Live voice is unavailable right now.' }, 502);
+  }
+  return c.json({ token: data.token, ...talkScript(String(body.scenario ?? '')) });
+});
+
 // ---- role-play: Mira plays a character, or steps out of it to coach ----
 const MAX_TURNS = 16, MAX_TURN_CHARS = 400;
 app.post('/api/roleplay', async (c) => {
   const l = c.get('learner');
   const body = await c.req.json<{ scenario?: string; messages?: Turn[]; coach?: boolean }>().catch(() => ({} as { scenario?: string; messages?: Turn[]; coach?: boolean }));
-  const scene = ROLEPLAYS[body.scenario as RoleplayId];
+  const chat = body.scenario === 'chat';   // Mira as herself
+  const scene = ROLEPLAYS[body.scenario as RoleplayId] ?? (chat ? { you: 'a learner', scene: 'An open conversation about AI.', opening: "Hi, I'm Mira. Ask me anything about AI.", persona: '' } : undefined);
   const turns = (Array.isArray(body.messages) ? body.messages : [])
     .filter((m) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
     .slice(-MAX_TURNS).map((m) => ({ role: m.role, content: m.content.trim().slice(0, MAX_TURN_CHARS) }));
@@ -239,7 +275,7 @@ app.post('/api/roleplay', async (c) => {
   const system = body.coach
     ? `You are Mira, a friendly coach in a beginners' course about AI. The learner is practising a conversation as ${scene.you}. Situation: ${scene.scene}
 Read the conversation and give the learner feedback on THEIR messages only: one thing they did well and one specific thing to try next, with an example sentence they could say. Under 80 words, warm and plain. Do not continue the role-play.`
-    : `This is a practice role-play inside a beginners' course. ${scene.persona}
+    : chat ? `${MIRA}\nKeep every reply under 60 words.` : `This is a practice role-play inside a beginners' course. ${scene.persona}
 Situation: ${scene.scene} The learner plays ${scene.you}. Stay in character, speak naturally, and keep every reply under 60 words. Never ask for real personal details. If the learner writes something harmful or off-topic, gently bring the conversation back to the situation.`;
   const convo: Turn[] = body.coach ? [{ role: 'user', content: turns.map((t) => `${t.role === 'user' ? 'Learner' : 'Other person'}: ${t.content}`).join('\n') }] : [{ role: 'assistant', content: scene.opening }, ...turns];
   try {

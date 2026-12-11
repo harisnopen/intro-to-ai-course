@@ -18,7 +18,7 @@ The full learner course is built: six modules, each with a lesson from Mira and 
 
 Beyond the six modules, learners also get:
 
-- **Role-play with Mira** (`/roleplay`): she plays a landlord, an interviewer or an unhappy customer, and can step out of the role to give a tip.
+- **Talk to Mira** (`/talk`): a spoken conversation. Learners chat with her about AI, or she plays a landlord, an interviewer or an unhappy customer and can step out of the role to give a tip. With an ElevenLabs agent (`npm run agent`) it is a live back-and-forth; without one, learners tap to talk (the browser turns speech into text) or type. Live conversations are billed by ElevenLabs per minute: each lasts at most five minutes and each learner may start `TALK_DAILY_CAP` (5) a day.
 - **Daily challenge** (`/daily`): one small prompt task a day, which keeps the streak going.
 - **Something to keep** (`/keep`): a recipe card, a poem or a personal AI cheat sheet, printable with the sponsor's name on it.
 - **Privacy check** (`/privacy`): what is safe to paste into an AI.

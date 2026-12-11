@@ -1,109 +1,15 @@
-// Activities outside the six modules: role-play with Mira, the daily challenge and something to keep.
-import { useEffect, useRef, useState } from 'preact/hooks';
+// Activities outside the six modules: the daily challenge and something to keep. Talking to Mira is in Talk.tsx.
+import { useState } from 'preact/hooks';
 import { api } from '../api';
-import { MiraHead, MiraStage, type MiraHandle } from '../components/Mira';
-import { speak, type Speaking } from '../components/speech';
+import { MiraHead } from '../components/Mira';
 import { Back } from '../components/ui';
-import { KEEPSAKES, MAX_PROMPT_CHARS, ROLEPLAYS, dailyFor, type KeepsakeId, type RoleplayId } from '../shared/course';
+import { KEEPSAKES, MAX_PROMPT_CHARS, dailyFor, type KeepsakeId } from '../shared/course';
 import type { PageProps } from '../main';
 
 const Top = ({ eyebrow, title }: { eyebrow: string; title: string }) => (
   <div class="top no-print"><Back to="/home" label="Back to my course" /><div class="titles"><span class="eyebrow">{eyebrow}</span><h1>{title}</h1></div></div>
 );
 const today = () => new Date().toISOString().slice(0, 10);   // the same day the server uses
-
-// ---- role-play ----
-type Turn = { role: 'user' | 'assistant'; content: string };
-
-export function Roleplay({ me, setMe }: PageProps) {
-  const [id, setId] = useState<RoleplayId | null>(null);
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [tip, setTip] = useState('');
-  const [error, setError] = useState('');
-  const mira = useRef<MiraHandle>();
-  const talking = useRef<Speaking>();
-  useEffect(() => () => talking.current?.stop(), []);
-
-  const scene = id ? ROLEPLAYS[id] : null;
-  const say = (line: string) => {
-    talking.current?.stop();
-    mira.current?.setSpeaking(true);
-    talking.current = speak(line, { live: true, onWord: () => mira.current?.kick(0.5), onLevel: (v) => mira.current?.level(v) });
-    talking.current.done.then(() => mira.current?.setSpeaking(false));
-  };
-  function start(which: RoleplayId) { setId(which); setTurns([]); setTip(''); setError(''); say(ROLEPLAYS[which].opening); }
-
-  async function send(e: Event) {
-    e.preventDefault();
-    const mine = text.trim();
-    if (!mine || busy || !id) return;
-    const next = [...turns, { role: 'user' as const, content: mine }];
-    setTurns(next); setText(''); setBusy(true); setError(''); setTip('');
-    try {
-      const r = await api.roleplay(id, next);
-      setTurns([...next, { role: 'assistant', content: r.answer }]); setMe({ ...me, aiLeftToday: r.aiLeftToday }); say(r.answer);
-      if (next.filter((t) => t.role === 'user').length === 3 && !me.done.includes('bonus.roleplay')) api.done('bonus.roleplay').then(setMe).catch(() => {});
-    } catch (err) { setError((err as Error).message); }
-    setBusy(false);
-  }
-  async function coach() {
-    if (!id || busy) return;
-    setBusy(true); setError('');
-    try { const r = await api.roleplay(id, turns, true); setTip(r.answer); setMe({ ...me, aiLeftToday: r.aiLeftToday }); } catch (err) { setError((err as Error).message); }
-    setBusy(false);
-  }
-
-  if (!scene) {
-    return (
-      <div class="page narrow">
-        <Top eyebrow="Practise" title="Role-play with Mira" />
-        <p class="muted" style={{ fontSize: '17px', maxWidth: '60ch' }}>Mira plays someone you need to talk to. You practise what to say, as many times as you like, and she can step out of the role to give you a tip.</p>
-        <div class="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
-          {(Object.keys(ROLEPLAYS) as RoleplayId[]).map((k) => (
-            <button class="option" style={{ minHeight: '170px' }} onClick={() => start(k)}>
-              <span class="k">MIRA PLAYS</span><span class="t">{ROLEPLAYS[k].label}</span>
-              <span class="muted" style={{ fontSize: '15px' }}>{ROLEPLAYS[k].scene}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  const mineCount = turns.filter((t) => t.role === 'user').length;
-  return (
-    <div class="page">
-      <Top eyebrow={`Role-play · Mira plays ${scene.label.toLowerCase()}`} title={`You are ${scene.you}`} />
-      <div class="row">
-        <MiraStage class="grow" handle={(h) => { mira.current = h; }} status={`Mira as ${scene.label.toLowerCase()}`}>
-          <div class="over"><div class="caption"><p>{turns.length && turns[turns.length - 1].role === 'assistant' ? turns[turns.length - 1].content : turns.length ? '…' : scene.opening}</p></div></div>
-        </MiraStage>
-        <div class="card grow">
-          <p class="muted" style={{ fontSize: '15px' }}><b style={{ color: 'var(--ink)' }}>The situation:</b> {scene.scene}</p>
-          <div class="col" style={{ gap: '10px' }} aria-live="polite">
-            <div class="bubble">{scene.opening}</div>
-            {turns.map((t) => <div class={`bubble ${t.role === 'user' ? 'me' : ''}`}>{t.content}</div>)}
-            {busy && <div class="bubble muted">…</div>}
-          </div>
-          {tip && <div class="card" style={{ background: 'var(--accent-tint)', borderColor: 'transparent', flexDirection: 'row', alignItems: 'flex-start', padding: '16px 18px' }}><MiraHead size={40} /><span><b>Mira's tip.</b> {tip}</span></div>}
-          {error && <p class="error" role="alert">{error}</p>}
-          <form class="row" style={{ gap: '10px', marginTop: 'auto', flexWrap: 'nowrap' }} onSubmit={send}>
-            <label for="rp" style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' }}>What you say</label>
-            <input id="rp" class="field" style={{ flex: 1, minWidth: 0 }} value={text} maxLength={400} placeholder="Type what you would say" onInput={(e) => setText((e.target as HTMLInputElement).value)} />
-            <button class="btn" disabled={busy || !text.trim() || me.aiLeftToday <= 0}>Say it</button>
-          </form>
-          <div class="row" style={{ gap: '10px', alignItems: 'center' }}>
-            <button class="btn ghost" style={{ minHeight: '44px' }} onClick={coach} disabled={busy || mineCount === 0}>Ask Mira for a tip</button>
-            <button class="btn ghost" style={{ minHeight: '44px' }} onClick={() => { talking.current?.stop(); setId(null); }}>Choose another</button>
-            <span class="muted" style={{ fontSize: '13px' }}>{me.aiLeftToday} AI answers left today</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ---- daily challenge ----
 export function Daily({ me, setMe }: PageProps) {

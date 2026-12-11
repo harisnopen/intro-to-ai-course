@@ -15,7 +15,8 @@ import { Admin } from './pages/Admin';
 import { SponsorDash } from './pages/SponsorDash';
 import { Report, Poster } from './pages/SponsorPrint';
 import { Companies, Verify } from './pages/Public';
-import { Daily, Keep, Roleplay } from './pages/Extras';
+import { Daily, Keep } from './pages/Extras';
+import { Talk } from './pages/Talk';
 
 export interface PageProps { me: Me; setMe: (me: Me) => void }
 
@@ -47,7 +48,7 @@ function App() {
     case 'task': return <Task {...p} module={module} />;
     case 'playground': return <Playground {...p} />;
     case 'certificate': return <Certificate {...p} />;
-    case 'roleplay': return <Roleplay {...p} />;
+    case 'talk': case 'roleplay': return <Talk {...p} />;
     case 'daily': return <Daily {...p} />;
     case 'keep': return <Keep {...p} />;
     case 'privacy': return <PrivacyCheck {...p} />;

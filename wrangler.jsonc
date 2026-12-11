@@ -27,6 +27,9 @@
     "ELEVENLABS_MODEL": "eleven_flash_v2_5",
     // Spoken Ask Mira answers each learner may hear per day.
     "VOICE_DAILY_CAP": "15",
+    // Live voice conversations: the ElevenLabs agent (`npm run agent` creates it) and how many each learner may start per day.
+    "ELEVENLABS_AGENT_ID": "",
+    "TALK_DAILY_CAP": "5",
     // The page for companies: where to write to, and a line about price. Leave empty to hide.
     "SALES_EMAIL": "",
     "PRICE_NOTE": ""

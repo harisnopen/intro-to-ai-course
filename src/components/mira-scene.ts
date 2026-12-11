@@ -22,7 +22,7 @@ export class MiraScene {
   private scene = new Scene();
   private camera = new PerspectiveCamera(28, 1, 0.1, 50);
   private rig = new Group();
-  private glow = new PointLight(0xc9b8ff, 0, 4);
+  private glow = new PointLight(0xc9b8ff, 0.6, 4);
   private shadow: Mesh;
   private lids: Mesh[] = [];
   private mouth?: Mesh;
@@ -37,7 +37,8 @@ export class MiraScene {
   /** Resolves when Mira is on screen. Rejects if the model cannot load. */
   ready: Promise<void>;
 
-  constructor(private host: HTMLElement, private canvas: HTMLCanvasElement) {
+  /** `closeup` frames her head and shoulders, for conversations. */
+  constructor(private host: HTMLElement, private canvas: HTMLCanvasElement, private closeup = false) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });   // throws without WebGL
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = SRGBColorSpace;
@@ -115,7 +116,7 @@ export class MiraScene {
     }
     // Mouth: a small glowing bar on the visor that opens with her voice. Hidden when she is quiet.
     if (file.mouth) {
-      const m = new Mesh(new CircleGeometry(1, 24), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+      const m = new Mesh(new CircleGeometry(1, 24), new MeshBasicMaterial({ color: 0xe9eaff, toneMapped: false }));
       const n = new Vector3(...(file.mouth.normal as [number, number, number])).normalize();
       m.position.set(file.mouth.center[0], file.mouth.center[1], file.mouth.center[2]).addScaledVector(n, 0.012);
       m.quaternion.copy(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), n));
@@ -128,8 +129,8 @@ export class MiraScene {
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.position.set(0, 0.2, w / h < 0.8 ? 8.4 : 6.6);
-    this.camera.lookAt(0, -0.3, 0);
+    if (this.closeup) { this.camera.position.set(0, 0.42, w / h < 0.8 ? 4.6 : 3.7); this.camera.lookAt(0, 0.3, 0); }
+    else { this.camera.position.set(0, 0.2, w / h < 0.8 ? 8.4 : 6.6); this.camera.lookAt(0, -0.3, 0); }
     this.camera.updateProjectionMatrix();
   }
 
@@ -143,18 +144,17 @@ export class MiraScene {
     const hopY = this.hopT > 0 ? Math.sin((1 - this.hopT) * Math.PI) * 0.45 : 0;
     const breathe = move * Math.sin(t * 1.6 + 1) * 0.008;
     this.rig.position.y = -1 + move * Math.sin(t * 1.6) * 0.025 + hopY;
-    this.rig.rotation.set(this.pitch, this.yaw + this.dragYaw, move * Math.sin(t * 0.9) * 0.03 + this.env * Math.sin(t * 9) * 0.02);
-    this.rig.scale.set(1 - this.env * 0.03 - breathe, 1 + this.env * 0.06 + breathe, 1 - this.env * 0.03 - breathe);
-    this.glow.intensity = 0.5 + this.env * 4 + (this.speaking ? 1 : 0);
-    if (this.material) this.material.emissiveIntensity = 0.9 + this.env * 0.9;
+    this.rig.rotation.set(this.pitch, this.yaw + this.dragYaw, move * Math.sin(t * 0.9) * 0.03 + this.env * Math.sin(t * 6) * 0.008);
+    this.rig.scale.set(1 - this.env * 0.012 - breathe, 1 + this.env * 0.025 + breathe, 1 - this.env * 0.012 - breathe);
+    // Light and glow stay steady while she talks: changing them made her colours flash.
     this.shadow.scale.setScalar(1 - hopY * 0.5);
 
     // mouth follows the voice: real loudness when audio plays, word pulses otherwise
     const open = Math.max(this.loud, this.env * 0.8);
-    this.mouthOpen += (open - this.mouthOpen) * Math.min(1, dt * 22);
+    this.mouthOpen += (open - this.mouthOpen) * Math.min(1, dt * 14);
     if (this.mouth) {
       this.mouth.visible = this.speaking || this.mouthOpen > 0.04;
-      this.mouth.scale.set(0.046 + this.mouthOpen * 0.014, 0.006 + this.mouthOpen * 0.042, 1);
+      this.mouth.scale.set(0.036 + this.mouthOpen * 0.006, 0.005 + this.mouthOpen * 0.02, 1);
     }
 
     // blink

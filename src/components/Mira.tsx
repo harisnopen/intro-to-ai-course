@@ -8,7 +8,7 @@ export interface MiraHandle { kick(amount?: number): void; level(v: number): voi
  * Mira on her stage. Shows a still picture at once, then swaps in the live 3D model.
  * If the device has no WebGL or the model fails to load, the picture stays.
  */
-export function MiraStage(props: { handle?: (h: MiraHandle) => void; status?: string; children?: ComponentChildren; class?: string }) {
+export function MiraStage(props: { handle?: (h: MiraHandle) => void; status?: string; children?: ComponentChildren; class?: string; closeup?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [live, setLive] = useState(false);
@@ -17,7 +17,7 @@ export function MiraStage(props: { handle?: (h: MiraHandle) => void; status?: st
     let scene: MiraScene | undefined, gone = false;
     import('./mira-scene').then(({ MiraScene }) => {
       if (gone || !host.current || !canvas.current) return;
-      try { scene = new MiraScene(host.current, canvas.current); } catch { return; }
+      try { scene = new MiraScene(host.current, canvas.current, props.closeup); } catch { return; }
       scene.ready.then(() => { if (!gone) setLive(true); }).catch(() => {});
       props.handle?.({ kick: (a) => scene!.kick(a), level: (v) => scene!.level(v), hop: () => scene!.hop(), setSpeaking: (on) => { scene!.speaking = on; if (!on) scene!.level(0); } });
     }).catch(() => {});
@@ -25,7 +25,8 @@ export function MiraStage(props: { handle?: (h: MiraHandle) => void; status?: st
   }, []);
 
   return (
-    <div class={`stage ${props.class ?? ''}`} ref={host}>
+    <div class={`stage ${props.closeup ? 'closeup' : ''} ${props.class ?? ''}`} ref={host}>
+      {props.closeup && <><span class="halo" /><span class="halo small" /></>}
       <img class="poster" src="/mira/mira-bust.webp" alt="Mira, a small indigo felt robot with a glowing visor" style={{ opacity: live ? 0 : 1 }} />
       <canvas ref={canvas} aria-hidden="true" />
       {props.status && <div class="tag" aria-live="polite"><i />{props.status}</div>}

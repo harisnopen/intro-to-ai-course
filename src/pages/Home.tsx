@@ -86,7 +86,7 @@ export function Home({ me }: PageProps) {
         <div class="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
           {[
             ['/daily', 'Daily challenge', me.done.includes(`daily.${new Date().toISOString().slice(0, 10)}`) ? 'Done for today. A new one tomorrow.' : 'One small prompt, two minutes. Keeps your streak going.'],
-            ['/roleplay', 'Role-play with Mira', 'Practise a real conversation: a landlord, an interviewer or a customer.'],
+            ['/talk', 'Talk to Mira', 'Speak with her out loud, or practise a real conversation: a landlord, an interviewer or a customer.'],
             ['/keep', 'Something to keep', 'Make a recipe card, a poem or your own AI cheat sheet to print.'],
             ['/privacy', 'Privacy check', me.done.includes('bonus.privacy') ? 'Done. Play again any time.' : 'What is safe to paste into an AI, and what is not?'],
           ].map(([to, t, d]) => <Link to={to} class="card extra"><b style={{ fontSize: '17px' }}>{t}</b><span class="muted" style={{ fontSize: '14px' }}>{d}</span></Link>)}

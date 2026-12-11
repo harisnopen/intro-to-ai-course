@@ -1,0 +1,201 @@
+// Talk to Mira out loud: an open chat about AI, or a role-play where she plays someone you need to talk to.
+//
+// Three ways to hold the conversation, best first:
+//   1. Live: an ElevenLabs agent. One tap starts a real back-and-forth; she hears you and you can interrupt.
+//   2. Tap to talk: the browser turns your speech into text, our AI answers, and Mira speaks the answer.
+//   3. Typing, which is always there.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { api, ApiError } from '../api';
+import { MiraStage, type MiraHandle } from '../components/Mira';
+import { speak, type Speaking } from '../components/speech';
+import { Back } from '../components/ui';
+import { ROLEPLAYS, type RoleplayId } from '../shared/course';
+import type { PageProps } from '../main';
+
+type Scene = 'chat' | RoleplayId;
+type Line = { me: boolean; text: string };
+type Phase = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking';
+type Live = { endSession(): Promise<void>; getOutputVolume(): number; sendUserMessage(text: string): void };
+type Recognition = { lang: string; interimResults: boolean; onresult: (e: { results: { 0: { transcript: string } }[] }) => void; onend: () => void; onerror: () => void; start(): void; stop(): void };
+const Recogniser = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+const canHear = () => Boolean(Recogniser.SpeechRecognition ?? Recogniser.webkitSpeechRecognition);
+
+const CHAT_OPENING = "Hi, I'm Mira. Ask me anything about AI.";
+const opening = (s: Scene) => (s === 'chat' ? CHAT_OPENING : ROLEPLAYS[s].opening);
+
+export function Talk({ me, setMe }: PageProps) {
+  const [scene, setScene] = useState<Scene>('chat');
+  const [lines, setLines] = useState<Line[]>([]);
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [liveOn, setLiveOn] = useState(false);
+  const [liveOff, setLiveOff] = useState('');    // why live voice is not available, once we know
+  const [text, setText] = useState('');
+  const [tip, setTip] = useState('');
+  const [error, setError] = useState('');
+  const mira = useRef<MiraHandle>();
+  const live = useRef<Live>();
+  const talking = useRef<Speaking>();
+  const ear = useRef<Recognition>();
+  const meter = useRef(0);
+  const linesRef = useRef<Line[]>([]); linesRef.current = lines;
+  const sceneRef = useRef<Scene>(scene); sceneRef.current = scene;
+  const log = useRef<HTMLDivElement>(null);
+
+  const add = (line: Line) => setLines((l) => [...l, line]);
+  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [lines, tip]);
+
+  function quiet() {
+    cancelAnimationFrame(meter.current);
+    talking.current?.stop(); ear.current?.stop();
+    const session = live.current; live.current = undefined;
+    session?.endSession().catch(() => {});
+    setLiveOn(false); setPhase('idle'); mira.current?.setSpeaking(false);
+  }
+  useEffect(() => quiet, []);
+
+  function choose(next: Scene) { quiet(); setScene(next); setLines([]); setTip(''); setError(''); }
+
+  // ---- 1. live conversation ----
+  async function startLive(): Promise<boolean> {
+    setPhase('connecting'); setError('');
+    let session: { token: string; prompt: string; firstMessage: string };
+    try {
+      session = await api.talk(scene);
+    } catch (e) {
+      // not set up (501), today's allowance used (429) or ElevenLabs is down: fall back quietly
+      setLiveOff(e instanceof ApiError && e.status === 429 ? e.message : 'live');
+      setPhase('idle');
+      return false;
+    }
+    try {
+      const { Conversation } = await import('@elevenlabs/client');
+      const conv = await Conversation.startSession({
+        conversationToken: session.token,
+        connectionType: 'webrtc',
+        overrides: { agent: { prompt: { prompt: session.prompt }, firstMessage: session.firstMessage } },
+        onMessage: (m) => { if (m.message?.trim()) add({ me: (m.role ?? m.source) === 'user', text: m.message.trim() }); },
+        onModeChange: ({ mode }) => { const speaking = mode === 'speaking'; setPhase(speaking ? 'speaking' : 'listening'); mira.current?.setSpeaking(speaking); },
+        onDisconnect: () => { if (live.current) { live.current = undefined; cancelAnimationFrame(meter.current); setLiveOn(false); setPhase('idle'); mira.current?.setSpeaking(false); } },
+        onError: (message) => { console.error('Live voice error', message); },
+      });
+      live.current = conv as unknown as Live;
+      setLiveOn(true); setPhase('listening');
+      const tick = () => { if (!live.current) return; try { mira.current?.level(live.current.getOutputVolume()); } catch { /* not ready yet */ } meter.current = requestAnimationFrame(tick); };
+      tick();
+      return true;
+    } catch (e) {
+      // most often: the microphone was refused
+      console.error(e);
+      setError('Mira could not use your microphone. Allow it in your browser, or type instead.');
+      setPhase('idle');
+      return false;
+    }
+  }
+
+  // ---- 2 and 3. one turn at a time, by voice or by typing ----
+  async function turn(said: string) {
+    const mine = said.trim();
+    if (!mine) { setPhase('idle'); return; }
+    if (live.current) { live.current.sendUserMessage(mine); add({ me: true, text: mine }); return; }
+    const history = [...linesRef.current, { me: true, text: mine }];
+    setLines(history); setPhase('thinking'); setError(''); setTip('');
+    try {
+      const r = await api.roleplay(sceneRef.current, history.map((l) => ({ role: l.me ? 'user' as const : 'assistant' as const, content: l.text })));
+      add({ me: false, text: r.answer }); setMe({ ...me, aiLeftToday: r.aiLeftToday });
+      setPhase('speaking'); mira.current?.setSpeaking(true);
+      talking.current = speak(r.answer, { live: true, onWord: () => mira.current?.kick(0.5), onLevel: (v) => mira.current?.level(v) });
+      talking.current.done.then(() => { mira.current?.setSpeaking(false); setPhase((p) => (p === 'speaking' ? 'idle' : p)); });
+    } catch (e) { setError((e as Error).message); setPhase('idle'); }
+  }
+
+  function hearOnce() {
+    const Make = Recogniser.SpeechRecognition ?? Recogniser.webkitSpeechRecognition;
+    if (!Make) return;
+    talking.current?.stop(); mira.current?.setSpeaking(false);
+    const r = new Make();
+    r.lang = navigator.language || 'en-US'; r.interimResults = false;
+    let heard = '';
+    r.onresult = (e) => { heard = e.results[0][0].transcript; };
+    r.onend = () => { ear.current = undefined; if (heard) turn(heard); else setPhase('idle'); };
+    r.onerror = () => { ear.current = undefined; setPhase('idle'); };
+    ear.current = r; setPhase('listening');
+    try { r.start(); } catch { setPhase('idle'); }
+  }
+
+  async function mic() {
+    if (liveOn) { quiet(); return; }                       // tap again to end a live conversation
+    if (phase === 'listening') { ear.current?.stop(); return; }
+    if (phase === 'connecting' || phase === 'thinking') return;
+    if (!liveOff && await startLive()) return;
+    if (canHear()) hearOnce(); else setError('Speaking is not supported in this browser. Type your message below, or try Chrome or Safari.');
+  }
+
+  async function coach() {
+    setError('');
+    try {
+      const r = await api.roleplay(scene, lines.map((l) => ({ role: l.me ? 'user' as const : 'assistant' as const, content: l.text })), true);
+      setTip(r.answer); setMe({ ...me, aiLeftToday: r.aiLeftToday });
+    } catch (e) { setError((e as Error).message); }
+  }
+
+  // three learner turns in a role-play count as having done the activity
+  const mineCount = lines.filter((l) => l.me).length;
+  useEffect(() => { if (scene !== 'chat' && mineCount === 3 && !me.done.includes('bonus.roleplay')) api.done('bonus.roleplay').then(setMe).catch(() => {}); }, [mineCount]);
+
+  const role = scene === 'chat' ? null : ROLEPLAYS[scene];
+  const status = { idle: role ? `Mira as ${role.label.toLowerCase()}` : 'Mira is ready', connecting: 'Connecting', listening: 'Mira is listening', thinking: 'Mira is thinking', speaking: 'Mira is speaking' }[phase];
+  const hint = liveOn ? 'Just talk. Tap to end.' : { idle: 'Tap to talk', connecting: 'One moment', listening: 'Listening… tap when done', thinking: 'One moment', speaking: 'Tap to reply' }[phase];
+
+  return (
+    <div class="page">
+      <div class="top"><Back to="/home" label="Back to my course" />
+        <div class="titles"><span class="eyebrow">Talk to Mira</span><h1>{role ? `You are ${role.you}` : 'Ask out loud'}</h1></div>
+      </div>
+      <div class="row">
+        <MiraStage class="grow" closeup handle={(h) => { mira.current = h; }} status={status}>
+          <div class="talkbar">
+            <button class={`mic ${liveOn || phase === 'listening' ? 'live' : ''} ${phase === 'connecting' || phase === 'thinking' ? 'busy' : ''}`} onClick={mic}
+              aria-label={liveOn ? 'End the conversation' : phase === 'listening' ? 'Stop listening' : 'Start talking'} aria-pressed={liveOn || phase === 'listening'}>
+              {liveOn
+                ? <svg width="30" height="30" viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2" fill="currentColor" /></svg>
+                : <svg width="36" height="36" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="7" y="2" width="6" height="10" rx="3" /><path d="M4 10a6 6 0 0012 0M10 16v2" /></svg>}
+            </button>
+            <span class="hint" aria-live="polite">{hint}</span>
+          </div>
+        </MiraStage>
+
+        <div class="col" style={{ flex: '2 1 340px' }}>
+          <div class="card" style={{ flex: 1 }}>
+            <h2 style={{ fontSize: '19px' }}>Conversation</h2>
+            {role && <p class="muted" style={{ fontSize: '15px' }}><b style={{ color: 'var(--ink)' }}>The situation:</b> {role.scene}</p>}
+            <div class="chatlog" ref={log} aria-live="polite">
+              <div class="bubble">{opening(scene)}{lines.length === 0 && scene === 'chat' ? ' Tap the microphone and talk to me, or type below.' : ''}</div>
+              {lines.map((l) => <div class={`bubble ${l.me ? 'me' : ''}`}>{l.text}</div>)}
+              {phase === 'thinking' && <div class="bubble muted">…</div>}
+              {tip && <div class="bubble" style={{ background: 'var(--accent-tint)', maxWidth: '100%' }}><b>Mira's tip.</b> {tip}</div>}
+            </div>
+            {error && <p class="error" role="alert">{error}</p>}
+            {liveOff && liveOff !== 'live' && <p class="muted" style={{ fontSize: '14px' }}>{liveOff}</p>}
+            <form class="row" style={{ gap: '10px', marginTop: 'auto', flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); const t = text; setText(''); turn(t); }}>
+              <label for="say" style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' }}>Type what you would say</label>
+              <input id="say" class="field" style={{ flex: 1, minWidth: 0 }} value={text} maxLength={400} placeholder="Or type here" onInput={(e) => setText((e.target as HTMLInputElement).value)} />
+              <button class="btn" disabled={!text.trim() || phase === 'thinking' || phase === 'connecting'}>Send</button>
+            </form>
+            {role && <div class="row" style={{ gap: '10px', alignItems: 'center' }}>
+              <button class="btn ghost" style={{ minHeight: '44px' }} onClick={coach} disabled={mineCount === 0}>Ask Mira for a tip</button>
+              <span class="muted" style={{ fontSize: '13px' }}>{me.aiLeftToday} AI answers left today</span>
+            </div>}
+          </div>
+
+          <div class="card">
+            <h2 style={{ fontSize: '17px' }}>Or practise a real situation</h2>
+            <div class="col" style={{ gap: '8px' }}>
+              {(Object.keys(ROLEPLAYS) as RoleplayId[]).map((k) => <button class="scene" aria-pressed={scene === k} onClick={() => choose(k)}>Mira plays {ROLEPLAYS[k].label.toLowerCase()}</button>)}
+              <button class="scene" aria-pressed={scene === 'chat'} onClick={() => choose('chat')}>Just chat with Mira about AI</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

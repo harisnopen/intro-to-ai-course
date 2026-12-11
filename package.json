@@ -9,6 +9,7 @@
     "dev:ui": "vite",
     "build": "tsc --noEmit && vite build",
     "deploy": "npm run build && wrangler deploy",
+    "go-live": "node scripts/go-live.mjs",
     "db:local": "wrangler d1 migrations apply intro-to-ai --local",
     "db:remote": "wrangler d1 migrations apply intro-to-ai --remote",
     "codes": "node scripts/make-codes.mjs",

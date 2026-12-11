@@ -37,14 +37,13 @@ npm run dev:offline                                # http://localhost:8787, cann
 
 ## Put it online
 
-The `intro-to-ai` database already exists in the Sirens Cloudflare account, with the schema applied; its id is in `wrangler.jsonc`.
-
-Either connect this repository in the Cloudflare dashboard (Workers & Pages, Create, Import a repository; build command `npm run build`, deploy command `npx wrangler deploy`), so every push to `main` deploys, or deploy from your computer:
-
 ```sh
-npx wrangler login
-npm run deploy
+npm install
+npx wrangler login     # opens your browser; approve access to your Cloudflare account
+npm run go-live
 ```
+
+`go-live` finds or creates the `intro-to-ai` database, writes its id into `wrangler.jsonc`, applies the schema, adds five demo codes the first time (saved to `codes-demo.csv`), builds the app and deploys it. Run it again after any change to redeploy.
 
 New codes for a sponsor:
 
@@ -53,7 +52,6 @@ npm run codes -- --sponsor "Company name" --count 500 --logo https://… --remot
 ```
 
 This writes a CSV of codes to hand to the sponsor. The logo URL is optional; without it the sponsor's name is shown.
-Later schema changes go in `migrations/` and are applied with `npm run db:remote`.
 
 ## Mira's voice
 

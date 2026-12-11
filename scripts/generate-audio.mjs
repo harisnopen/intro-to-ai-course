@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Records Mira's lesson lines with ElevenLabs and writes them to public/audio/.
 //
-//   ELEVENLABS_API_KEY=... ELEVENLABS_VOICE_ID=... npm run audio
+//   Normally run through `npm run voice`. Directly: ELEVENLABS_API_KEY=... ELEVENLABS_VOICE_ID=... node scripts/generate-audio.mjs
 //
 // Optional: ELEVENLABS_MODEL (default eleven_multilingual_v2).
 // Each line becomes public/audio/<id>.mp3, and manifest.json records when every word starts,
 // so captions and Mira's movement follow the voice. Without these files the app uses the browser's voice.
-// Not yet run against a live ElevenLabs account: check the first file by ear before recording everything.
+// Lines that already have a recording are skipped; delete public/audio/ to record everything again.
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 
 const key = process.env.ELEVENLABS_API_KEY, voice = process.env.ELEVENLABS_VOICE_ID;
@@ -25,6 +25,7 @@ const manifestPath = 'public/audio/manifest.json';
 const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {};
 
 for (const [id, text] of jobs) {
+  if (manifest[id]?.text === text && existsSync(`public/audio/${id}.mp3`)) { console.log(`${id}: already recorded`); continue; }
   const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}/with-timestamps?output_format=mp3_44100_128`, {
     method: 'POST',
     headers: { 'xi-api-key': key, 'content-type': 'application/json' },
@@ -37,8 +38,8 @@ for (const [id, text] of jobs) {
   const chars = data.alignment?.characters ?? [], times = data.alignment?.character_start_times_seconds ?? [];
   const starts = [];
   for (let i = 0; i < chars.length; i++) if (chars[i] !== ' ' && (i === 0 || chars[i - 1] === ' ')) starts.push(Number(times[i].toFixed(3)));
-  manifest[id] = { src: `/audio/${id}.mp3`, ...(starts.length === text.split(' ').length ? { starts } : {}) };
+  manifest[id] = { src: `/audio/${id}.mp3`, text, ...(starts.length === text.split(' ').length ? { starts } : {}) };
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
   console.log(`${id}: saved`);
 }
-console.log('Done. Run `npm run build` to include the audio.');
+console.log('Recording finished.');

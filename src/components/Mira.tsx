@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { MiraScene } from './mira-scene';
 
-export interface MiraHandle { kick(amount?: number): void; hop(): void; setSpeaking(on: boolean): void }
+export interface MiraHandle { kick(amount?: number): void; level(v: number): void; hop(): void; setSpeaking(on: boolean): void }
 
 /**
  * Mira on her stage. Shows a still picture at once, then swaps in the live 3D model.
@@ -19,7 +19,7 @@ export function MiraStage(props: { handle?: (h: MiraHandle) => void; status?: st
       if (gone || !host.current || !canvas.current) return;
       try { scene = new MiraScene(host.current, canvas.current); } catch { return; }
       scene.ready.then(() => { if (!gone) setLive(true); }).catch(() => {});
-      props.handle?.({ kick: (a) => scene!.kick(a), hop: () => scene!.hop(), setSpeaking: (on) => { scene!.speaking = on; } });
+      props.handle?.({ kick: (a) => scene!.kick(a), level: (v) => scene!.level(v), hop: () => scene!.hop(), setSpeaking: (on) => { scene!.speaking = on; if (!on) scene!.level(0); } });
     }).catch(() => {});
     return () => { gone = true; scene?.dispose(); };
   }, []);

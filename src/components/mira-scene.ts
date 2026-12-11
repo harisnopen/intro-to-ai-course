@@ -9,6 +9,7 @@ interface MeshFile {
   position: string; normal: string; uv: string; index: string;
   eyes: { center: number[]; normal: number[]; w: number; h: number }[];
   visorColor: number[];
+  mouth?: { center: number[]; normal: number[] } | null;
 }
 
 const BASE = '/mira/';
@@ -24,6 +25,8 @@ export class MiraScene {
   private glow = new PointLight(0xc9b8ff, 0, 4);
   private shadow: Mesh;
   private lids: Mesh[] = [];
+  private mouth?: Mesh;
+  private loud = 0; private mouthOpen = 0;
   private material?: MeshPhysicalMaterial;
   private clock = new Clock();
   private observer: ResizeObserver;
@@ -63,6 +66,8 @@ export class MiraScene {
 
   /** One spoken word or a burst of loudness: 0..1. */
   kick(amount = 1) { this.env = Math.max(this.env, Math.min(1, amount)); }
+  /** How loud Mira's voice is right now, 0..1. Call every frame while audio plays. */
+  level(v: number) { this.loud = Math.max(0, Math.min(1, v)); }
   hop() { this.hopT = 1; }
 
   dispose() {
@@ -108,6 +113,14 @@ export class MiraScene {
       lid.userData.w = eye.w * 1.1; lid.userData.h = eye.h * 0.72;
       lid.visible = false; model.add(lid); this.lids.push(lid);
     }
+    // Mouth: a small glowing bar on the visor that opens with her voice. Hidden when she is quiet.
+    if (file.mouth) {
+      const m = new Mesh(new CircleGeometry(1, 24), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+      const n = new Vector3(...(file.mouth.normal as [number, number, number])).normalize();
+      m.position.set(file.mouth.center[0], file.mouth.center[1], file.mouth.center[2]).addScaledVector(n, 0.012);
+      m.quaternion.copy(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), n));
+      m.visible = false; model.add(m); this.mouth = m;
+    }
     this.rig.add(model);
   }
 
@@ -122,7 +135,7 @@ export class MiraScene {
 
   private frame() {
     const dt = Math.min(this.clock.getDelta(), 0.05), t = this.clock.elapsedTime, move = this.calm ? 0 : 1;
-    this.env = Math.max(0, this.env - dt * 5.5);
+    this.env = Math.max(0, Math.max(this.env, this.loud * 0.7) - dt * 5.5);
     this.hopT = Math.max(0, this.hopT - dt * 1.6);
     if (!this.dragging) this.dragYaw *= Math.pow(0.02, dt);
     this.yaw += (this.yawTo - this.yaw) * Math.min(1, dt * 5);
@@ -135,6 +148,14 @@ export class MiraScene {
     this.glow.intensity = 0.5 + this.env * 4 + (this.speaking ? 1 : 0);
     if (this.material) this.material.emissiveIntensity = 0.9 + this.env * 0.9;
     this.shadow.scale.setScalar(1 - hopY * 0.5);
+
+    // mouth follows the voice: real loudness when audio plays, word pulses otherwise
+    const open = Math.max(this.loud, this.env * 0.8);
+    this.mouthOpen += (open - this.mouthOpen) * Math.min(1, dt * 22);
+    if (this.mouth) {
+      this.mouth.visible = this.speaking || this.mouthOpen > 0.04;
+      this.mouth.scale.set(0.046 + this.mouthOpen * 0.014, 0.006 + this.mouthOpen * 0.042, 1);
+    }
 
     // blink
     this.nextBlink -= dt;

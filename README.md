@@ -55,21 +55,28 @@ This writes a CSV of codes to hand to the sponsor. The logo URL is optional; wit
 
 ## Mira's voice
 
-Until audio files exist, Mira speaks with the browser's built-in voice, and stays silent with captions where there is none.
+Until a voice is connected, Mira speaks with the browser's built-in voice, and stays silent with captions where there is none.
 
-To record her lines with ElevenLabs:
+To connect an ElevenLabs voice:
 
 ```sh
-ELEVENLABS_API_KEY=… ELEVENLABS_VOICE_ID=… npm run audio
+npm run voice
 ```
 
-This writes `public/audio/*.mp3` and a `manifest.json` with word timings. It has not been run against a live ElevenLabs account yet, so listen to the first file before recording the rest.
+It asks for your ElevenLabs API key and a Voice ID, then records the lesson lines into `public/audio/` (with word timings for the captions), stores the key as a Worker secret, and redeploys. After that:
+
+- **Lessons** play the recorded files. They are paid for once and reused for every learner.
+- **Ask Mira answers** are spoken live through `/api/speak`, up to `VOICE_DAILY_CAP` per learner per day (15 by default). Past the cap, the browser's voice takes over.
+- **Mira's mouth** follows the loudness of the audio.
+
+Change a lesson line in `src/shared/course.ts` and run `npm run voice` again: only changed lines are re-recorded.
 
 ## Costs and limits
 
 - Each learner gets `AI_DAILY_CAP` AI answers a day (40 by default), shared by the playground and Ask Mira.
 - Prompts are capped at 600 characters; answers at a few hundred tokens.
 - Code entry is limited to 10 tries a minute per address.
+- Spoken Ask Mira answers cost ElevenLabs characters each; `VOICE_DAILY_CAP` limits them per learner.
 - Lessons, tasks and Mira herself run in the browser and cost nothing per learner.
 
 ## Not built yet
@@ -77,5 +84,5 @@ This writes `public/audio/*.mp3` and a `manifest.json` with word timings. It has
 - Modules 1, 2, 4, 5 and 6 (listed as "Coming soon").
 - The company side: buying codes, sponsor dashboard, completion numbers. Codes are made with the script for now.
 - Certificate, badges and streaks from the mockup.
-- Voice questions to Mira, other languages, and the extra guide characters.
+- Voice questions to Mira (speaking to her), other languages, and the extra guide characters.
 - Automated tests.

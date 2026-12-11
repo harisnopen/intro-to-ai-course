@@ -10,10 +10,10 @@
     "build": "tsc --noEmit && vite build",
     "deploy": "npm run build && wrangler deploy",
     "go-live": "node scripts/go-live.mjs",
+    "voice": "node scripts/voice.mjs",
     "db:local": "wrangler d1 migrations apply intro-to-ai --local",
     "db:remote": "wrangler d1 migrations apply intro-to-ai --remote",
-    "codes": "node scripts/make-codes.mjs",
-    "audio": "node scripts/generate-audio.mjs"
+    "codes": "node scripts/make-codes.mjs"
   },
   "dependencies": {
     "hono": "^4.6.0",

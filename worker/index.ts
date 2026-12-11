@@ -8,6 +8,11 @@ export interface Env {
   ASSETS: Fetcher;
   AI_MODEL: string;
   AI_DAILY_CAP: string;
+  /** ElevenLabs. The key is a secret (`npm run voice` sets it); without it Mira uses the browser's voice. */
+  ELEVENLABS_API_KEY?: string;
+  ELEVENLABS_VOICE_ID?: string;
+  ELEVENLABS_MODEL?: string;
+  VOICE_DAILY_CAP?: string;
   /** Set to "1" in .dev.vars to get canned AI answers without a Cloudflare login. */
   MOCK_AI?: string;
 }
@@ -181,6 +186,34 @@ function aiRoute(system: (l: Learner) => string, maxTokens: number) {
 
 app.post('/api/ask', aiRoute(() => `${MIRA}\n\n${LESSON_3.summary}`, 300));
 app.post('/api/playground', aiRoute(() => PLAYGROUND, 450));
+
+// ---- Mira's live voice: turns an answer into ElevenLabs speech ----
+const MAX_SPEAK_CHARS = 900;
+app.post('/api/speak', async (c) => {
+  const env = c.env, l = c.get('learner');
+  if (!env.ELEVENLABS_API_KEY || !env.ELEVENLABS_VOICE_ID) return c.json({ error: 'Voice is not set up.' }, 501);
+  const body = await c.req.json<{ text?: string }>().catch(() => ({} as { text?: string }));
+  const text = String(body.text ?? '').trim().slice(0, MAX_SPEAK_CHARS);
+  if (!text) return c.json({ error: 'Nothing to say.' }, 400);
+
+  // Spoken answers have their own daily allowance, since each one is paid for by the character.
+  const cap = Number(env.VOICE_DAILY_CAP ?? '15');
+  const used = await env.DB.prepare(
+    'INSERT INTO ai_usage (learner_id, day, count) VALUES (?, ?, 1) ON CONFLICT (learner_id, day) DO UPDATE SET count = count + 1 RETURNING count',
+  ).bind(l.id, `voice:${today()}`).first<{ count: number }>();
+  if ((used?.count ?? 1) > cap) return c.json({ error: 'Voice allowance used for today.' }, 429);
+
+  const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(env.ELEVENLABS_VOICE_ID)}/stream?output_format=mp3_44100_128`, {
+    method: 'POST',
+    headers: { 'xi-api-key': env.ELEVENLABS_API_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({ text, model_id: env.ELEVENLABS_MODEL || 'eleven_flash_v2_5' }),
+  });
+  if (!res.ok || !res.body) {
+    console.error('ElevenLabs answered', res.status, (await res.text().catch(() => '')).slice(0, 300));
+    return c.json({ error: 'Voice is unavailable right now.' }, 502);
+  }
+  return new Response(res.body, { headers: { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' } });
+});
 
 app.all('/api/*', (c) => c.json({ error: 'Not found.' }, 404));
 

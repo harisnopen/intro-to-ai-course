@@ -26,7 +26,7 @@ export function Landing({ onIn }: { onIn: (me: Me) => void }) {
   function hello() {
     talking.current?.stop();
     mira.current?.setSpeaking(true);
-    talking.current = speak('hello', HELLO, (i) => { setWord(i); mira.current?.kick(); });
+    talking.current = speak(HELLO, { id: 'hello', onWord: (i) => { setWord(i); mira.current?.kick(0.5); }, onLevel: (v) => mira.current?.level(v) });
     talking.current.done.then(() => mira.current?.setSpeaking(false));
   }
 

@@ -22,7 +22,7 @@ export function Lesson({ me, setMe }: PageProps) {
     setPlaying(true); mira.current?.setSpeaking(true);
     for (let i = from; i < L.lines.length; i++) {
       setLine(i); setWord(-1);
-      talking.current = speak(`m3-${i + 1}`, L.lines[i], (w) => { setWord(w); mira.current?.kick(); });
+      talking.current = speak(L.lines[i], { id: `m3-${i + 1}`, onWord: (w) => { setWord(w); mira.current?.kick(0.5); }, onLevel: (v) => mira.current?.level(v) });
       await talking.current.done;
       if (mine !== run.current) return;
       await new Promise((r) => setTimeout(r, 450));
@@ -38,6 +38,7 @@ export function Lesson({ me, setMe }: PageProps) {
   const [chat, setChat] = useState<{ me: boolean; text: string }[]>([]);
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(true);
   async function ask(text: string) {
     const q = text.trim();
     if (!q || asking) return;
@@ -46,7 +47,13 @@ export function Lesson({ me, setMe }: PageProps) {
     setChat((c) => [...c, { me: true, text: q }]);
     try {
       const r = await api.ask(q);
-      setChat((c) => [...c, { me: false, text: r.answer }]); setMe({ ...me, aiLeftToday: r.aiLeftToday }); mira.current?.kick();
+      setChat((c) => [...c, { me: false, text: r.answer }]); setMe({ ...me, aiLeftToday: r.aiLeftToday });
+      if (voiceOn) {   // Mira says her answer out loud
+        const mine = ++run.current;
+        mira.current?.setSpeaking(true);
+        talking.current = speak(r.answer, { live: true, onWord: () => mira.current?.kick(0.5), onLevel: (v) => mira.current?.level(v) });
+        talking.current.done.then(() => { if (mine === run.current) mira.current?.setSpeaking(false); });
+      }
     } catch (e) { setChat((c) => [...c, { me: false, text: (e as Error).message }]); }
     setAsking(false);
   }
@@ -85,7 +92,9 @@ export function Lesson({ me, setMe }: PageProps) {
         <div class="card" style={{ flex: '1 1 320px' }}>
           <div class="row" style={{ alignItems: 'center', gap: '12px' }}>
             <MiraHead size={44} />
-            <div><h2 style={{ fontSize: '19px' }}>Ask Mira</h2><span class="muted" style={{ fontSize: '13px' }}>She answers about this lesson. {me.aiLeftToday} answers left today.</span></div>
+            <div style={{ flex: 1, minWidth: 0 }}><h2 style={{ fontSize: '19px' }}>Ask Mira</h2><span class="muted" style={{ fontSize: '13px' }}>She answers about this lesson. {me.aiLeftToday} answers left today.</span></div>
+            <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px', fontSize: '14px' }} aria-pressed={voiceOn}
+              onClick={() => { if (voiceOn) { run.current++; talking.current?.stop(); mira.current?.setSpeaking(false); } setVoiceOn(!voiceOn); }}>{voiceOn ? 'Voice on' : 'Voice off'}</button>
           </div>
           <div class="col" style={{ gap: '10px' }} aria-live="polite">
             {chat.length === 0 && <div class="bubble">Anything unclear so far? Tap a question, or type your own. There are no silly questions here.</div>}

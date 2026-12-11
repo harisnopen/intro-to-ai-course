@@ -1,7 +1,8 @@
 import { useState } from 'preact/hooks';
 import { api } from '../api';
 import { Brand, Link } from '../components/ui';
-import { COURSES, REQUIRED, courseItems, type CourseId } from '../shared/course';
+import { COURSES, MODULES, REQUIRED, courseItems, type CourseId } from '../shared/course';
+import { Badge, COURSE_LOOK, ReadyBadge } from '../components/Badge';
 import type { PageProps } from '../main';
 import { locale, t } from '../i18n';
 
@@ -62,23 +63,33 @@ export function Certificate({ me, setMe, course }: PageProps & { course?: Course
         </form>
       )}
 
-      <div class="cert">
-        <div class="row" style={{ alignItems: 'center', justifyContent: 'center', gap: '24px' }}>
-          <span class="brand"><i />Intro to AI</span>
-          {me.sponsor.logoUrl ? <img src={me.sponsor.logoUrl} alt={me.sponsor.name} style={{ height: '40px' }} /> : null}
+      <div class="cert2"><div class="sheet">
+        <div class="band" style={course ? { background: COURSE_LOOK[course].tint } : undefined}>
+          {course
+            ? <span class="tile" style={{ color: COURSE_LOOK[course].ink }}>{COURSE_LOOK[course].icon}</span>
+            : <><ReadyBadge size={128} label={t('AI ready badge')} /><div><b>AI ready</b><span>All six module badges earned</span></div></>}
+          <img src="/mira/mira-bust.webp" alt="" />
         </div>
-        <span class="eyebrow" style={{ letterSpacing: '0.14em' }}>Certificate of completion</span>
-        <p class="muted">This certifies that</p>
-        <p class="who">{me.name || '[Your name]'}</p>
-        <p class="muted">has completed the course</p>
-        <p class="what">{what.title}</p>
-        <p style={{ maxWidth: '56ch', color: '#333C52' }}>{what.about}</p>
-        <div class="foot">
-          <span>{t('Completed on {date}', { date: longDate(finishedOn) })}</span>
-          {me.sponsor.name && <span>{t('Made possible by {name}', { name: me.sponsor.name })}</span>}
-          <span>{t('Certificate {id}', { id: me.certificateId })}</span>
+        <div class="main">
+          <div class="toprow">
+            <span class="brand"><i />Intro to AI</span>
+            {me.sponsor.name && <span class="by">Made possible by {me.sponsor.logoUrl ? <img src={me.sponsor.logoUrl} alt={me.sponsor.name} /> : <b data-keep>{me.sponsor.name}</b>}</span>}
+          </div>
+          <span class="kicker">Certificate of completion</span>
+          <p class="small">This certifies that</p>
+          <p class="who" data-keep>{me.name || t('[Your name]')}</p>
+          <i class="rule" />
+          <p class="small">has completed the course</p>
+          <p class="what">{what.title}</p>
+          <p class="about">{what.about}</p>
+          {!course && <div class="row6">{MODULES.map((m) => <div><Badge n={m.id} size={56} /><span>{m.badge}</span></div>)}</div>}
+          <div class="foot">
+            <div><span>Completed on</span><b data-keep>{longDate(finishedOn)}</b></div>
+            <div><span>Certificate number</span><b data-keep>{me.certificateId}</b></div>
+            <div><span>Check it is genuine at</span><b data-keep>{verifyUrl.replace(/^https?:\/\//, '')}</b></div>
+          </div>
         </div>
-      </div>
+      </div></div>
 
       <div class="row no-print" style={{ gap: '12px', alignItems: 'center' }}>
         <button class="btn" onClick={() => window.print()}>Print or save as PDF</button>

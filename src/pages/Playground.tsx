@@ -5,6 +5,7 @@ import { Link, StepTop } from '../components/ui';
 import { MAX_PROMPT_CHARS, PART_LABELS, STRENGTH, TIPS, WORLDS } from '../shared/course';
 import type { PageProps } from '../main';
 import { t } from '../i18n';
+import { NewBadge } from '../components/Badge';
 
 export function Playground({ me, setMe }: PageProps) {
   const world = WORLDS[me.prefs.world ?? 'office'];
@@ -77,6 +78,7 @@ export function Playground({ me, setMe }: PageProps) {
               <span>{own !== null ? 'Your own words now. Say who it is for, what you want and how it should look.' : TIPS[count]}</span>
             </div>
           </div>
+          {answer && me.done.includes('m3.playground') && me.done.includes('m3.task') && me.done.includes('m3.lesson') && <NewBadge n={3} />}
           {me.done.includes('m3.playground') && <Link to={me.done.includes('m4.lesson') ? '/home' : '/lesson/4'} class="btn">{me.done.includes('m4.lesson') ? 'Back to my course' : 'Next: Module 4'}</Link>}
         </div>
       </div>

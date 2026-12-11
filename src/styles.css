@@ -255,3 +255,42 @@ a.act:hover { border-color: var(--accent); }
 .side .mine a.plain:hover { background: #F1F2F6; }
 .side .mine button[lang] { color: var(--accent-ink); }
 @media (max-width: 860px) { .side .mine { flex-direction: row; flex-wrap: wrap; } .side .foot { flex-wrap: wrap; gap: 6px; } }
+
+/* badges */
+.badge svg { width: 68px; height: 68px; }
+a.ready { display: flex; align-items: center; gap: 14px; text-decoration: none; color: var(--ink); background: var(--ground); border-radius: 16px; padding: 12px 14px; }
+.newbadge { display: flex; align-items: center; gap: 18px; border-radius: 24px; padding: 22px 24px; }
+.newbadge b { font: 600 20px var(--display); } .newbadge .muted { font-size: 14px; line-height: 1.45; }
+
+/* certificate: drawn on a sheet 1123 units wide (A4 landscape) that scales with the space it is given */
+.cert2 { container-type: inline-size; width: 100%; max-width: 1123px; align-self: center; }
+.cert2 .sheet { --u: calc(100cqw / 1123); position: relative; display: flex; aspect-ratio: 1123 / 794; background: #fff; border: 1px solid var(--line-strong); border-radius: calc(10 * var(--u)); overflow: hidden; color: var(--ink); font-size: calc(16 * var(--u)); }
+.cert2 .sheet::after { content: ""; position: absolute; inset: calc(16 * var(--u)); border: max(1px, calc(1.5 * var(--u))) solid var(--accent); border-radius: calc(14 * var(--u)); pointer-events: none; }
+.cert2 .band { flex: none; width: calc(272 * var(--u)); box-sizing: border-box; background: var(--accent-tint); padding: calc(52 * var(--u)) calc(28 * var(--u)) 0; display: flex; flex-direction: column; align-items: center; gap: calc(14 * var(--u)); text-align: center; }
+.cert2 .band > svg { width: calc(128 * var(--u)); height: calc(128 * var(--u)); }
+.cert2 .band div { display: flex; flex-direction: column; gap: calc(4 * var(--u)); }
+.cert2 .band b { font: 600 calc(20 * var(--u)) var(--display); } .cert2 .band span { font-size: calc(13 * var(--u)); color: var(--accent-ink); }
+.cert2 .band .tile { width: calc(112 * var(--u)); height: calc(112 * var(--u)); border-radius: calc(32 * var(--u)); background: #fff; display: flex; align-items: center; justify-content: center; }
+.cert2 .band .tile svg { width: calc(54 * var(--u)); height: calc(54 * var(--u)); }
+.cert2 .band img { width: calc(216 * var(--u)); display: block; margin-top: auto; }
+.cert2 .main { flex: 1; min-width: 0; box-sizing: border-box; padding: calc(52 * var(--u)) calc(60 * var(--u)) calc(48 * var(--u)) calc(56 * var(--u)); display: flex; flex-direction: column; gap: calc(10 * var(--u)); }
+.cert2 p { margin: 0; }
+.cert2 .toprow { display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--u)); margin-bottom: calc(34 * var(--u)); }
+.cert2 .brand { font-size: calc(19 * var(--u)); gap: calc(12 * var(--u)); } .cert2 .brand i { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
+.cert2 .by { display: flex; align-items: center; gap: calc(12 * var(--u)); font-size: calc(13 * var(--u)); color: var(--muted); }
+.cert2 .by img { height: calc(48 * var(--u)); max-width: calc(160 * var(--u)); object-fit: contain; } .cert2 .by b { font-size: calc(16 * var(--u)); color: var(--ink); }
+.cert2 .kicker { font-size: calc(13 * var(--u)); font-weight: 600; letter-spacing: 0.14em; color: var(--accent); text-transform: uppercase; }
+.cert2 .small { color: var(--muted); }
+.cert2 .who { font: 600 calc(54 * var(--u)) / 1.1 var(--display); letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.cert2 .rule { width: calc(96 * var(--u)); height: calc(4 * var(--u)); border-radius: 2px; background: var(--accent); margin: calc(6 * var(--u)) 0 calc(4 * var(--u)); }
+.cert2 .what { font: 600 calc(30 * var(--u)) var(--display); }
+.cert2 .about { font-size: calc(15 * var(--u)); line-height: 1.5; color: #333C52; max-width: calc(600 * var(--u)); }
+.cert2 .row6 { margin-top: calc(20 * var(--u)); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(10 * var(--u)); text-align: center; font-size: calc(12 * var(--u)); line-height: 1.3; color: #333C52; }
+.cert2 .row6 div { display: flex; flex-direction: column; align-items: center; gap: calc(7 * var(--u)); }
+.cert2 .row6 svg { width: calc(56 * var(--u)); height: calc(56 * var(--u)); }
+.cert2 .foot { margin-top: auto; border-top: 1px solid #C9CED8; padding-top: calc(18 * var(--u)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(24 * var(--u)); font-size: calc(13 * var(--u)); color: var(--muted); }
+.cert2 .foot div { display: flex; flex-direction: column; gap: calc(3 * var(--u)); min-width: 0; } .cert2 .foot b { font-size: calc(15 * var(--u)); color: var(--ink); overflow-wrap: anywhere; }
+@media print {
+  /* one landscape A4 sheet: 255mm wide keeps the whole certificate on the first page */
+  .cert2 { max-width: 255mm; margin: 0 auto; } .cert2 .sheet { border: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

@@ -1,17 +1,9 @@
-import type preact from 'preact';
 import { api } from '../api';
 import { Brand, LangSwitch, Link, Sponsor } from '../components/ui';
-import { COURSES, COURSE_IDS, MODULES, REQUIRED, WORLDS, courseItems, coursePath, dailyFor, lessonOf, moduleDone, nextItem, pathFor, type CourseId } from '../shared/course';
+import { Badge, COURSE_LOOK, ReadyBadge } from '../components/Badge';
+import { COURSES, COURSE_IDS, MODULES, REQUIRED, WORLDS, courseItems, coursePath, dailyFor, lessonOf, moduleDone, nextItem, pathFor } from '../shared/course';
 import type { PageProps } from '../main';
 import { lang, locale, t } from '../i18n';
-
-const icon = (path: preact.ComponentChildren) => <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{path}</svg>;
-/** Each short course has its own colour and picture. */
-const COURSE_LOOK: Record<CourseId, { tint: string; ink: string; icon: preact.ComponentChildren }> = {
-  work: { tint: '#ECECFE', ink: '#2A27B8', icon: icon(<><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18" /></>) },
-  parents: { tint: '#D7F5E6', ink: '#0B5B3A', icon: icon(<><circle cx="8" cy="7" r="3" /><circle cx="17" cy="10" r="2" /><path d="M2 20c0-3.500 2.500-6 6-6s6 2.500 6 6M14 20c0-2.500 1.200-4 3-4s3 1.500 3 4" /></>) },
-  business: { tint: '#FFE9D2', ink: '#8A4B08', icon: icon(<><path d="M4 10l1.500-6h13L20 10M4 10v10h16V10M4 10h16M10 20v-5h4v5" /></>) },
-};
 
 /** Monday to Sunday of this week (the server's days), with the daily challenges done. */
 function weekOf(done: string[]) {
@@ -110,8 +102,9 @@ export function Home({ me }: PageProps) {
           <div class="card" id="badges">
             <h2 style={{ fontSize: '18px' }}>Badges</h2>
             <div class="badges">
-              {MODULES.map((m) => { const won = moduleDone(m.id, me.done); return <div class={`badge ${won ? 'won' : ''}`}><i>{m.id}</i>{m.badge}<span style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' }}>{won ? ', earned' : ', not yet earned'}</span></div>; })}
+              {MODULES.map((m) => { const won = moduleDone(m.id, me.done); return <div class={`badge ${won ? 'won' : ''}`}><Badge n={m.id} earned={won} />{m.badge}<span style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' }}>{won ? ', earned' : ', not yet earned'}</span></div>; })}
             </div>
+            {finished && <Link to="/certificate" class="ready"><ReadyBadge size={64} /><div class="col" style={{ gap: '2px' }}><b>AI ready</b><span class="muted" style={{ fontSize: '13px' }}>All six earned. It is printed on your certificate.</span></div></Link>}
           </div>
           <div class="card">
             <h2 style={{ fontSize: '18px' }}>Your certificate</h2>

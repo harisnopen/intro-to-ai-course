@@ -5,6 +5,7 @@ import { Back, Link, StepTop } from '../components/ui';
 import { MAX_PROMPT_CHARS, MODULES, PRIVACY_TASK, TASKS, TEACH, WORLDS, type TaskDef } from '../shared/course';
 import type { PageProps } from '../main';
 import { t } from '../i18n';
+import { NewBadge } from '../components/Badge';
 
 type P = PageProps & { module: number };
 
@@ -22,9 +23,11 @@ const MiraSays = ({ children }: { children: string }) => (
   </div>
 );
 
-function Finished({ module, title, text, again, to }: { module: number; title: string; text: string; again?: () => void; to?: { to: string; label: string } }) {
+/** `badge`: the module whose badge was just earned, shown under the result. */
+function Finished({ module, title, text, again, to, badge }: { module: number; title: string; text: string; again?: () => void; to?: { to: string; label: string }; badge?: number }) {
   const n = to ?? next(module);
   return (
+    <>
     <div class="card" style={{ alignItems: 'center', textAlign: 'center', padding: '56px 32px' }}>
       <MiraHead size={96} />
       <h2 style={{ fontSize: '30px' }}>{title}</h2>
@@ -34,6 +37,8 @@ function Finished({ module, title, text, again, to }: { module: number; title: s
         {again && <button class="btn ghost" onClick={again}>Play again</button>}
       </div>
     </div>
+    {badge && <NewBadge n={badge} />}
+    </>
   );
 }
 
@@ -83,7 +88,7 @@ export function Choose({ me, setMe, module, task, bonus }: P & { task: Extract<T
             </div>
           : <p class="muted" style={{ fontSize: '15px' }}>Tap your answer. You can't lose points here.</p>}
       </>}
-      {finished && <Finished module={module} title={score === total ? 'A perfect round' : "You've got the idea"} text={`${t('You got {score} of {total} right.', { score, total })} ${t(task.wrapUp)}`} again={() => { setRound(0); setPicked(-1); setScore(0); }} to={bonus ? bonus.next ?? { to: '/home', label: 'Back to my course' } : undefined} />}
+      {finished && <Finished module={module} title={score === total ? 'A perfect round' : "You've got the idea"} text={`${t('You got {score} of {total} right.', { score, total })} ${t(task.wrapUp)}`} again={() => { setRound(0); setPicked(-1); setScore(0); }} to={bonus ? bonus.next ?? { to: '/home', label: 'Back to my course' } : undefined} badge={bonus || module === 3 ? undefined : module} />}
     </div>
   );
 }
@@ -162,6 +167,7 @@ function Teach({ me, setMe, module, task }: P & { task: Extract<TaskDef, { kind:
             <MiraHead size={52} />
             <div class="col" style={{ gap: '4px' }}><b style={{ fontSize: '14px', color: 'var(--accent)' }}>Mira</b><span>{tip}</span></div>
           </div>
+          {trained && <NewBadge n={module} />}
           {trained && <Link to={nx.to} class="btn">{nx.label}</Link>}
         </div>
       </div>
@@ -218,7 +224,7 @@ function Final({ me, setMe, module, task }: P & { task: Extract<TaskDef, { kind:
         ))}
       </div>}
 
-      {done && <Finished module={module} title="Course complete" text="You asked for something real, improved your prompt, and got a better answer. That is exactly how to use AI well." />}
+      {done && <Finished module={module} badge={module} title="Course complete" text="You asked for something real, improved your prompt, and got a better answer. That is exactly how to use AI well." />}
     </div>
   );
 }

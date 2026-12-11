@@ -38,6 +38,9 @@
     "LEGAL_NAME": "",
     "LEGAL_ADDRESS": "",
     "PRIVACY_EMAIL": "",
+    // Reminder notifications: set by `npm run notifications`. The private key is a secret, not a setting.
+    "VAPID_PUBLIC": "",
+    "VAPID_SUBJECT": "",
     // The help assistant (`npm run support-agent`), how many help conversations may start per day, and Pointline ("on" or empty).
     "SUPPORT_AGENT_ID": "",
     "SUPPORT_DAILY_CAP": "200",

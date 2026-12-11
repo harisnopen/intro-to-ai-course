@@ -186,5 +186,12 @@ describe('pages and housekeeping', () => {
     await admin('PUT', `sponsors/${sponsorId}`, { name: 'Test Sponsor' });   // back to everything, standard colour
     expect((await d('GET', '/api/me')).data.sponsor).toMatchObject({ color: null, courses: ['work', 'parents', 'business'] });
   });
+  it('keeps reminder notifications off until they are set up', async () => {
+    const d = device(); await d('POST', '/api/redeem', { code: codes[6] });
+    expect((await d('GET', '/api/push')).data).toEqual({ key: null });
+    expect((await d('POST', '/api/push', { endpoint: 'https://push.example.net/send/abc123' })).status).toBe(501);
+    expect((await fetch(`${B}/sw.js`).then((r) => r.text()))).toContain('showNotification');
+  });
   it('runs the daily job without error', async () => { expect((await fetch(`${B}/cdn-cgi/handler/scheduled?cron=0+6+*+*+*`)).status).toBe(200); });
+  it('runs the evening reminder job without error', async () => { expect((await fetch(`${B}/cdn-cgi/handler/scheduled?cron=0+17+*+*+*`)).status).toBe(200); });
 });

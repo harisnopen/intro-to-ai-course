@@ -1,5 +1,5 @@
 import { api } from '../api';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { Brand, CodeCard, LegalLinks, Link, Sponsor } from '../components/ui';
 import { Badge, COURSE_LOOK, ReadyBadge } from '../components/Badge';
 import { COURSES, MODULES, REQUIRED, WORLDS, courseItems, coursePath, dailyFor, lessonOf, moduleDone, nextItem, pathFor } from '../shared/course';
@@ -33,6 +33,52 @@ function reminderFile(pace: string | undefined) {
   link.download = 'intro-to-ai-reminder.ics';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+}
+
+/**
+ * "Remind me on this device": real notifications, where the browser supports them and the site has them set up.
+ * (On an iPhone they work only after the site is added to the home screen; the calendar reminder always works.)
+ */
+function Reminders() {
+  const [key, setKey] = useState<string | null>(null);
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const able = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  useEffect(() => {
+    if (!able) return;
+    api.pushKey().then((r) => setKey(r.key)).catch(() => {});
+    navigator.serviceWorker.getRegistration('/').then((reg) => reg?.pushManager.getSubscription()).then((sub) => setOn(Boolean(sub))).catch(() => {});
+  }, []);
+  if (!able || !key) return null;
+
+  async function toggle() {
+    setBusy(true); setNote('');
+    try {
+      if (on) {
+        const reg = await navigator.serviceWorker.getRegistration('/'), sub = await reg?.pushManager.getSubscription();
+        if (sub) { await api.pushOff(sub.endpoint).catch(() => {}); await sub.unsubscribe(); }
+        setOn(false);
+      } else {
+        if ((await Notification.requestPermission()) !== 'granted') { setNote(t('Notifications are blocked for this site in your browser settings.')); setBusy(false); return; }
+        const reg = await navigator.serviceWorker.register(`/sw.js?lang=${lang}`);
+        await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key! });
+        await api.pushOn(sub.endpoint);
+        setOn(true);
+      }
+    } catch (e) { console.error(e); setNote(t('Reminders could not be switched on here. The calendar reminder still works.')); }
+    setBusy(false);
+  }
+  return (
+    <>
+      <button class="remind" onClick={toggle} disabled={busy} aria-pressed={on} title="At most one notification a day, and only on days you have not been here.">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4" /></svg>
+        {on ? 'Reminders are on. Turn off' : 'Remind me on this device'}
+      </button>
+      {note && <span class="muted" style={{ fontSize: '13px', flexBasis: '100%' }} role="status" data-keep>{note}</span>}
+    </>
+  );
 }
 
 /** Monday to Sunday of this week (the server's days), with the daily challenges done. */
@@ -202,10 +248,13 @@ export function Home({ me }: PageProps) {
               <Link to="/daily" class="btn light">{doneToday ? 'Do it again' : "Start today's challenge"}</Link>
               <span class="muted" style={{ fontSize: '14px' }}>{doneToday ? 'Done for today. A new one tomorrow.' : 'A new prompt every day'}</span>
             </div>
-            <button class="remind" onClick={() => reminderFile(me.prefs.pace)} title="Saves a repeating reminder to your own calendar. We do not need your email or phone number.">
+<div class="row" style={{ gap: '6px 20px' }}>
+              <Reminders />
+              <button class="remind" onClick={() => reminderFile(me.prefs.pace)} title="Saves a repeating reminder to your own calendar. We do not need your email or phone number.">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
               Add a reminder to my calendar
             </button>
+            </div>
           </div>
 
           <div class="col acts">

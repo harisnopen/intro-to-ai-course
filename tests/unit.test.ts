@@ -9,6 +9,7 @@ import { screenCode } from '../src/shared/util';
 import lessons from '../src/shared/lessons.json';
 import lessonsEl from '../src/shared/lessons.el.json';
 import { runModel } from '../worker/ai';
+import { vapidAuth } from '../worker/push';
 import { normaliseCode } from '../worker/index';
 
 const holes = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
@@ -118,6 +119,20 @@ describe('small helpers', () => {
     expect(screenCode('Ο κωδικός είναι 4 8 2 - 9 1 3')).toBe('482913');
     expect(screenCode('You have 40 answers a day on 3 devices')).toBeNull();
     expect(screenCode('Call 2310 555 1234 5')).toBeNull();
+  });
+});
+
+describe('reminder notifications', () => {
+  it('signs a pass that the matching public key accepts', async () => {
+    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const env = { VAPID_PUBLIC: 'public-key', VAPID_PRIVATE: JSON.stringify(await crypto.subtle.exportKey('jwk', pair.privateKey)), VAPID_SUBJECT: 'mailto:someone@example.com' };
+    const header = await vapidAuth(env, 'https://push.example.net/send/abc123', 1_800_000_000);
+    const [, jwt, k] = header.match(/^vapid t=([\w.-]+), k=(.+)$/)!;
+    expect(k).toBe('public-key');
+    const [head, body, sig] = jwt.split('.');
+    const bytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    expect(JSON.parse(new TextDecoder().decode(bytes(body)))).toEqual({ aud: 'https://push.example.net', exp: 1_800_000_000 + 43200, sub: 'mailto:someone@example.com' });
+    expect(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pair.publicKey, bytes(sig), new TextEncoder().encode(`${head}.${body}`))).toBe(true);
   });
 });
 

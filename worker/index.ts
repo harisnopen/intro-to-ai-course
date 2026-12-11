@@ -7,6 +7,7 @@ import { usableColor } from '../src/shared/util';
 import { certificate, open } from './public';
 import { runModel, type Turn } from './ai';
 import { alert, daily } from './alerts';
+import { pushReady, sendReminders } from './push';
 
 export interface Env {
   DB: D1Database;
@@ -43,6 +44,10 @@ export interface Env {
   SUPPORT_AGENT_ID?: string;
   SUPPORT_DAILY_CAP?: string;
   POINTLINE?: string;
+  /** Reminder notifications (`npm run notifications`): public key, private key (a secret) and a contact address. */
+  VAPID_PUBLIC?: string;
+  VAPID_PRIVATE?: string;
+  VAPID_SUBJECT?: string;
   /** Where problems are reported: a secret web address (`npm run alerts`) and/or an email address. */
   ALERT_WEBHOOK?: string;
   ALERT_EMAIL?: string;
@@ -240,6 +245,7 @@ app.delete('/api/me', async (c) => {
     c.env.DB.prepare('DELETE FROM ai_usage WHERE learner_id = ?').bind(l.id),
     c.env.DB.prepare('DELETE FROM feedback WHERE learner_id = ?').bind(l.id),
     c.env.DB.prepare('DELETE FROM sessions WHERE learner_id = ?').bind(l.id),
+    c.env.DB.prepare('DELETE FROM push_subs WHERE learner_id = ?').bind(l.id),
     c.env.DB.prepare('DELETE FROM learners WHERE id = ?').bind(l.id),
   ]);
   deleteCookie(c, 'sid', { path: '/' });
@@ -278,6 +284,27 @@ app.get('/api/sponsor-logo', async (c) => {
   if (bytes.byteLength > 2_000_000) return c.json({ error: 'No logo.' }, 404);
   // served as a picture only: an SVG logo must never be able to run anything on this site
   return new Response(bytes, { headers: { 'content-type': type, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" } });
+});
+
+// ---- reminder notifications for this device ----
+app.get('/api/push', (c) => c.json({ key: pushReady(c.env) ? c.env.VAPID_PUBLIC : null }));
+app.post('/api/push', async (c) => {
+  if (!pushReady(c.env)) return c.json({ error: 'Notifications are not set up.' }, 501);
+  const body = await c.req.json<{ endpoint?: string }>().catch(() => ({} as { endpoint?: string }));
+  const endpoint = String(body.endpoint ?? '');
+  if (!/^https:\/\/[^\s]{10,1000}$/.test(endpoint)) return c.json({ error: 'That is not a notification address.' }, 400);
+  const l = c.get('learner');
+  // at most five devices per learner; the newest replaces the oldest
+  await c.env.DB.batch([
+    c.env.DB.prepare('INSERT INTO push_subs (endpoint, learner_id, lang) VALUES (?, ?, ?) ON CONFLICT (endpoint) DO UPDATE SET learner_id = excluded.learner_id, lang = excluded.lang').bind(endpoint, l.id, langOf(c)),
+    c.env.DB.prepare('DELETE FROM push_subs WHERE learner_id = ? AND endpoint NOT IN (SELECT endpoint FROM push_subs WHERE learner_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 5)').bind(l.id, l.id),
+  ]);
+  return c.json({ ok: true });
+});
+app.delete('/api/push', async (c) => {
+  const body = await c.req.json<{ endpoint?: string }>().catch(() => ({} as { endpoint?: string }));
+  await c.env.DB.prepare('DELETE FROM push_subs WHERE learner_id = ? AND (endpoint = ? OR ? = \'\')').bind(c.get('learner').id, String(body.endpoint ?? ''), String(body.endpoint ?? '')).run();
+  return c.json({ ok: true });
 });
 
 app.post('/api/logout', async (c) => {
@@ -444,5 +471,6 @@ app.onError((err, c) => {
 export default {
   fetch: app.fetch,
   /** Once a day: check the AI, tidy up, and apply the retention period if one is set. */
-  scheduled: (_event: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(daily(env)),
+  /** In the evening (17:00 UTC): reminder notifications. */
+  scheduled: (event: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(event.cron.startsWith('0 17') ? sendReminders(env) : daily(env)),
 };

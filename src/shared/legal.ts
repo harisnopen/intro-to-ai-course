@@ -26,6 +26,7 @@ const en: Record<LegalPage, LegalDoc> = {
         'How many AI answers and spoken answers you used each day, so that the daily limits work.',
         'Your answers to the two-question survey at the end, if you give them.',
         'A sign-in cookie that keeps you signed in on your device for up to 60 days.',
+        'If you turn on reminders for a device: the address your browser gives us for sending that device a notification. Reminders carry no personal content, and the address is removed when you turn them off or delete your data.',
         'For up to one hour, the internet address (IP) from which an access code was entered, only to stop people guessing codes.',
       ] },
       { h: 'What we do not save', p: [
@@ -108,6 +109,7 @@ const el: Record<LegalPage, LegalDoc> = {
         'Πόσες απαντήσεις AI και πόσες φωνητικές απαντήσεις χρησιμοποίησες κάθε μέρα, ώστε να λειτουργούν τα ημερήσια όρια.',
         'Τις απαντήσεις σου στο ερωτηματολόγιο δύο ερωτήσεων στο τέλος, αν τις δώσεις.',
         'Ένα cookie σύνδεσης που σε κρατάει συνδεδεμένο στη συσκευή σου έως 60 ημέρες.',
+        'Αν ενεργοποιήσεις υπενθυμίσεις σε μια συσκευή: τη διεύθυνση που μας δίνει ο browser σου για να στέλνουμε ειδοποίηση σε εκείνη τη συσκευή. Οι υπενθυμίσεις δεν περιέχουν προσωπικό περιεχόμενο, και η διεύθυνση αφαιρείται όταν τις απενεργοποιήσεις ή διαγράψεις τα δεδομένα σου.',
         'Για έως μία ώρα, τη διεύθυνση διαδικτύου (IP) από την οποία πληκτρολογήθηκε ένας κωδικός πρόσβασης, μόνο για να εμποδίζουμε όσους δοκιμάζουν κωδικούς στην τύχη.',
       ] },
       { h: 'Τι δεν αποθηκεύουμε', p: [

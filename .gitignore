@@ -7,3 +7,4 @@ codes-*.csv
 wrangler.deploy.jsonc
 public/audio
 backups/
+.dev.vars

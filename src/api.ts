@@ -50,6 +50,10 @@ export const api = {
   contact: () => call<{ email: string | null; price: string | null; legalName: string | null; legalAddress: string | null; privacyEmail: string | null; support: boolean; pointline: boolean }>('GET', 'open/contact'),
   /** Starts a conversation with the help assistant. */
   supportSession: () => call<{ token: string }>('POST', 'open/support-session'),
+  /** Reminder notifications: the site's public key (null when not set up), and turning them on or off for a device. */
+  pushKey: () => call<{ key: string | null }>('GET', 'push'),
+  pushOn: (endpoint: string) => call<{ ok: true }>('POST', 'push', { endpoint }),
+  pushOff: (endpoint: string) => call<{ ok: true }>('DELETE', 'push', { endpoint }),
   /** Deletes the learner and everything saved about them. */
   deleteMe: () => call<{ ok: true }>('DELETE', 'me'),
 };

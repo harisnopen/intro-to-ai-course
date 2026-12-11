@@ -20,7 +20,8 @@
     "backup": "node scripts/backup.mjs",
     "alerts": "node scripts/alerts.mjs",
     "support-agent": "node scripts/support-agent.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "notifications": "node scripts/notifications.mjs"
   },
   "dependencies": {
     "@elevenlabs/client": "^1.40.1",

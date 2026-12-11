@@ -17,8 +17,8 @@
     { "binding": "DB", "database_name": "intro-to-ai", "database_id": "SET_BY_GO_LIVE", "migrations_dir": "migrations" }
   ],
   "ai": { "binding": "AI" },
-  // Once a day at 06:00 UTC: AI health check and housekeeping (worker/alerts.ts).
-  "triggers": { "crons": ["0 6 * * *"] },
+  // 06:00 UTC: AI health check and housekeeping (worker/alerts.ts). 17:00 UTC: reminder notifications (worker/push.ts).
+  "triggers": { "crons": ["0 6 * * *", "0 17 * * *"] },
   "vars": {
     // Any Workers AI text model. Checked against Cloudflare's model list on 2026-12-10.
     "AI_MODEL": "@cf/zai-org/glm-4.7-flash",
@@ -41,6 +41,9 @@
     "LEGAL_NAME": "",
     "LEGAL_ADDRESS": "",
     "PRIVACY_EMAIL": "",
+    // Reminder notifications: set by `npm run notifications`. The private key is a secret, not a setting.
+    "VAPID_PUBLIC": "",
+    "VAPID_SUBJECT": "",
     // The help assistant (`npm run support-agent`), how many help conversations may start per day, and Pointline ("on" or empty).
     "SUPPORT_AGENT_ID": "",
     "SUPPORT_DAILY_CAP": "200",

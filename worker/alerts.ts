@@ -55,7 +55,7 @@ export async function daily(env: Env) {
   if (Number.isFinite(days) && days >= 30) {
     const gone = 'SELECT id FROM learners WHERE last_seen < ?', before = now - days * 86400;
     const results = await env.DB.batch([
-      ...['progress', 'activity', 'ai_usage', 'feedback', 'sessions'].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE learner_id IN (${gone})`).bind(before)),
+      ...['progress', 'activity', 'ai_usage', 'feedback', 'sessions', 'push_subs'].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE learner_id IN (${gone})`).bind(before)),
       env.DB.prepare('DELETE FROM learners WHERE last_seen < ?').bind(before),
     ]);
     const removed = results[results.length - 1].meta.changes ?? 0;

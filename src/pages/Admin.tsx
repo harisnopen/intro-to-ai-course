@@ -1,7 +1,8 @@
 import { COURSES, COURSE_IDS } from '../shared/course';
+import { t } from '../i18n';
+import { Brand, LangSwitch } from '../components/ui';
 import { usableColor } from '../shared/util';
 import { useEffect, useState } from 'preact/hooks';
-import { Brand } from '../components/ui';
 
 interface Batch { batch: string; codes: number; redeemed: number; created: string; validUntil: string; withdrawn: number }
 interface SponsorRow { id: string; name: string; logoUrl: string | null; dashboardToken: string; welcome: string | null; email: string | null; courses: string[]; color: string | null; codes: number; redeemed: number; completed: number }
@@ -48,12 +49,12 @@ export function Admin() {
   const [aiReport, setAiReport] = useState<{ way: string; ok: boolean; ms: number; detail: string }[] | null>(null);
   const [edit, setEdit] = useState<{ id: string; name: string; logoUrl: string; welcome: string; email: string; courses: string[]; color: string } | null>(null);
 
-  async function load(t = token) {
+  async function load(key = token) {
     try {
-      setRows((await call<{ sponsors: SponsorRow[] }>(t, 'GET', 'sponsors')).sponsors); setError('');
-      call<{ requests: Req[] }>(t, 'GET', 'requests').then((r) => setReqs(r.requests)).catch(() => {});
-      call<Fb>(t, 'GET', 'feedback').then(setFb).catch(() => {});
-      try { sessionStorage.setItem(KEY, t); } catch { /* private mode */ }
+      setRows((await call<{ sponsors: SponsorRow[] }>(key, 'GET', 'sponsors')).sponsors); setError('');
+      call<{ requests: Req[] }>(key, 'GET', 'requests').then((r) => setReqs(r.requests)).catch(() => {});
+      call<Fb>(key, 'GET', 'feedback').then(setFb).catch(() => {});
+      try { sessionStorage.setItem(KEY, key); } catch { /* private mode */ }
     } catch (e) {
       setRows(null); setError((e as Error).message);
       if ((e as { status?: number }).status === 401) { setToken(''); try { sessionStorage.removeItem(KEY); } catch { /* ignore */ } }
@@ -87,6 +88,7 @@ export function Admin() {
     <div class="page">
       <div class="top" style={{ justifyContent: 'space-between' }}>
         <Brand />
+        <LangSwitch />
         <button class="btn ghost" style={{ minHeight: '44px' }} onClick={() => { try { sessionStorage.removeItem(KEY); } catch { /* ignore */ } setToken(''); setRows(null); }}>Lock</button>
       </div>
       <h1 style={{ fontSize: '30px' }}>Sponsors and codes</h1>
@@ -104,7 +106,7 @@ export function Admin() {
         <div class="tile"><span>Codes issued</span><b>{totals.codes}</b></div>
         <div class="tile"><span>Codes used</span><b>{totals.redeemed}</b></div>
         <div class="tile"><span>Finished the course</span><b>{totals.completed}</b></div>
-        <div class="tile"><span>Learner rating</span><b>{fb?.rating ?? '–'}</b><small>{fb?.answers ? `${fb.answers} answers · ${fb.recommend}% would recommend` : 'no answers yet'}</small></div>
+        <div class="tile"><span>Learner rating</span><b>{fb?.rating ?? '–'}</b><small>{fb?.answers ? t('{n} answers · {p}% would recommend', { n: fb.answers, p: fb.recommend ?? 0 }) : 'no answers yet'}</small></div>
       </div>
 
       {error && <p class="error" role="alert">{error}</p>}
@@ -133,8 +135,8 @@ export function Admin() {
                   <td class="num">{r.codes}</td><td class="num">{r.redeemed}</td><td class="num">{r.completed}</td>
                   <td>
                     <form class="row" style={{ gap: '8px', flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); const n = Number(counts[r.id] ?? '100');
-                      act(async () => { const res = await call<{ batch: string; count: number }>(token, 'POST', `sponsors/${r.id}/codes`, { count: n, validUntil: until[r.id] || undefined }); await download(token, `sponsors/${r.id}/codes.csv?batch=${res.batch}`, `codes-${r.id}-${res.batch}.csv`); return `${res.count} codes created for ${r.name}. The file has been downloaded.`; }); }}>
-                      <label for={`n-${r.id}`} style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' }}>How many codes for {r.name}</label>
+                      act(async () => { const res = await call<{ batch: string; count: number }>(token, 'POST', `sponsors/${r.id}/codes`, { count: n, validUntil: until[r.id] || undefined }); await download(token, `sponsors/${r.id}/codes.csv?batch=${res.batch}`, `codes-${r.id}-${res.batch}.csv`); return t('{n} codes created for {name}. The file has been downloaded.', { n: res.count, name: r.name }); }); }}>
+                      <label for={`n-${r.id}`} style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' }}>{t('How many codes for {name}', { name: r.name })}</label>
                       <input id={`n-${r.id}`} class="field" style={{ width: '96px', minHeight: '44px' }} type="number" min={1} max={2000} value={counts[r.id] ?? '100'} onInput={(e) => setCounts({ ...counts, [r.id]: (e.target as HTMLInputElement).value })} />
                       <label for={`u-${r.id}`} style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' }}>Last day these codes can be started (optional)</label>
                       <input id={`u-${r.id}`} class="field" style={{ width: '150px', minHeight: '44px' }} type="date" title="Last day these codes can be started (optional)" value={until[r.id] ?? ''} onInput={(e) => setUntil({ ...until, [r.id]: (e.target as HTMLInputElement).value })} />
@@ -147,7 +149,7 @@ export function Admin() {
                       <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => act(() => openBatches(r).then(() => undefined))}>Batches</button>
                       <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => act(() => download(token, `sponsors/${r.id}/codes.csv`, `codes-${r.id}.csv`))}>All codes</button>
                       <a class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} href={`/sponsor/${r.dashboardToken}`} target="_blank" rel="noopener">Open dashboard</a>
-                      <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => navigator.clipboard.writeText(`${location.origin}/sponsor/${r.dashboardToken}`).then(() => setNote(`Dashboard link for ${r.name} copied.`), () => setError('Could not copy. Open the dashboard and copy its address.'))}>Copy link</button>
+                      <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => navigator.clipboard.writeText(`${location.origin}/sponsor/${r.dashboardToken}`).then(() => setNote(t('Dashboard link for {name} copied.', { name: r.name })), () => setError('Could not copy. Open the dashboard and copy its address.'))}>Copy link</button>
                     </div>
                   </td>
                 </tr>
@@ -159,7 +161,7 @@ export function Admin() {
       {batches && (
         <div class="card" style={{ padding: 0, overflow: 'hidden' }}>
           <div class="row" style={{ padding: '20px 24px 4px', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ fontSize: '19px' }}>Code batches of {batches.sponsor.name}</h2>
+            <h2 style={{ fontSize: '19px' }}>{t('Code batches of {name}', { name: batches.sponsor.name })}</h2>
             <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => setBatches(null)}>Close</button>
           </div>
           <p class="muted" style={{ padding: '0 24px', fontSize: '14px' }}>A last day and withdrawing apply to codes nobody has started yet. Codes already in use always keep working.</p>
@@ -170,18 +172,18 @@ export function Admin() {
                 {batches.list.length === 0 && <tr><td colSpan={5} class="muted">No codes yet.</td></tr>}
                 {batches.list.map((b) => (
                   <tr>
-                    <td>{b.batch || 'First batch'}<br /><span class="muted" style={{ fontSize: '13px' }}>created {b.created}</span></td>
+                    <td>{b.batch || 'First batch'}<br /><span class="muted" style={{ fontSize: '13px' }}>{t('created {date}', { date: b.created })}</span></td>
                     <td class="num">{b.codes}</td><td class="num">{b.redeemed}</td>
                     <td>
                       <div class="row" style={{ gap: '8px', flexWrap: 'nowrap' }}>
-                        <input class="field" style={{ width: '150px', minHeight: '44px' }} type="date" aria-label={`Last day to start for batch ${b.batch}`} value={batchDay[b.batch] ?? b.validUntil} onInput={(e) => setBatchDay({ ...batchDay, [b.batch]: (e.target as HTMLInputElement).value })} />
+                        <input class="field" style={{ width: '150px', minHeight: '44px' }} type="date" aria-label={t('Last day to start for batch {batch}', { batch: b.batch })} value={batchDay[b.batch] ?? b.validUntil} onInput={(e) => setBatchDay({ ...batchDay, [b.batch]: (e.target as HTMLInputElement).value })} />
                         <button class="btn ghost" style={{ minHeight: '44px', padding: '0 12px' }} disabled={busy} onClick={() => changeBatch(b, { validUntil: (batchDay[b.batch] ?? b.validUntil) || null }, 'Last day saved.')}>Save</button>
                       </div>
                     </td>
                     <td>
                       {b.withdrawn > 0
-                        ? <div class="row" style={{ gap: '8px', alignItems: 'center' }}><span>{b.withdrawn} withdrawn</span><button class="btn ghost" style={{ minHeight: '44px', padding: '0 12px' }} disabled={busy} onClick={() => changeBatch(b, { withdrawn: false }, 'Unused codes work again.')}>Put back</button></div>
-                        : <button class="btn ghost" style={{ minHeight: '44px', padding: '0 12px' }} disabled={busy || b.codes === b.redeemed} onClick={() => changeBatch(b, { withdrawn: true }, `Unused codes of ${b.batch} withdrawn. You can put them back.`)}>Withdraw {b.codes - b.redeemed} unused</button>}
+                        ? <div class="row" style={{ gap: '8px', alignItems: 'center' }}><span>{t('{n} withdrawn', { n: b.withdrawn })}</span><button class="btn ghost" style={{ minHeight: '44px', padding: '0 12px' }} disabled={busy} onClick={() => changeBatch(b, { withdrawn: false }, 'Unused codes work again.')}>Put back</button></div>
+                        : <button class="btn ghost" style={{ minHeight: '44px', padding: '0 12px' }} disabled={busy || b.codes === b.redeemed} onClick={() => changeBatch(b, { withdrawn: true }, t('Unused codes of {batch} withdrawn. You can put them back.', { batch: b.batch }))}>{t('Withdraw {n} unused', { n: b.codes - b.redeemed })}</button>}
                     </td>
                   </tr>
                 ))}
@@ -192,7 +194,7 @@ export function Admin() {
       )}
       {edit && (
         <form class="card" onSubmit={(e) => { e.preventDefault(); act(async () => { await call(token, 'PUT', `sponsors/${edit.id}`, edit); setEdit(null); return 'Sponsor updated.'; }); }}>
-          <h2 style={{ fontSize: '19px' }}>Edit {edit.name}</h2>
+          <h2 style={{ fontSize: '19px' }}>{t('Edit {name}', { name: edit.name })}</h2>
           <div class="row" style={{ gap: '12px' }}>
             <div class="col" style={{ flex: '1 1 220px', gap: '6px' }}><label for="en" style={{ fontSize: '14px', fontWeight: 600 }}>Company name</label><input id="en" class="field" required maxLength={80} value={edit.name} onInput={(e) => setEdit({ ...edit, name: (e.target as HTMLInputElement).value })} /></div>
             <div class="col" style={{ flex: '2 1 300px', gap: '6px' }}><label for="el" style={{ fontSize: '14px', fontWeight: 600 }}>Logo address (https, or /sponsors/file.png for a file in public/sponsors)</label><input id="el" class="field" type="text" value={edit.logoUrl} onInput={(e) => setEdit({ ...edit, logoUrl: (e.target as HTMLInputElement).value })} /></div>

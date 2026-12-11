@@ -222,3 +222,36 @@ button.plain:hover { background: #F1F2F6; }
 .stage.closeup { min-height: 620px; }
 @media (max-width: 600px) { .stage.closeup { min-height: 520px; } }
 @media (max-width: 860px) { .side { min-width: 0; width: 100%; } .side .in { min-width: 0; width: 100%; } .side .links { min-width: 0; } }
+
+/* course home: practise today and short courses */
+.sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.sec-head h2 { font-size: 22px; } .sec-head span { font-size: 14px; }
+.pill.mint { background: var(--mint); color: var(--good-ink); font-weight: 500; font-size: 13px; padding: 6px 12px; }
+.daily { flex: 7 1 420px; min-width: 0; box-sizing: border-box; border-radius: 24px; padding: 30px 32px; display: flex; flex-direction: column; gap: 20px; }
+.daily h3 { font-size: 26px; line-height: 1.25; max-width: 22em; }
+.week { display: flex; flex-wrap: wrap; gap: 10px; }
+.week div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--night-ink); }
+.week i { width: 40px; height: 40px; box-sizing: border-box; border-radius: 50%; background: var(--night-2); display: flex; align-items: center; justify-content: center; }
+.week .today i { border: 2px solid #fff; } .week .done i { background: var(--mint); color: var(--good-ink); }
+.acts { flex: 5 1 340px; gap: 12px; }
+a.act { flex: 1; display: flex; align-items: center; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; text-decoration: none; color: var(--ink); }
+a.act:hover { border-color: var(--accent); }
+.act > i { flex: none; width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+.act > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .act b { font-size: 17px; font-weight: 600; } .act span { font-size: 14px; color: var(--muted); }
+.act em { flex: none; font-style: normal; font-size: 13px; font-weight: 500; padding: 6px 10px; border-radius: 999px; }
+.course { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; display: flex; flex-direction: column; }
+.course .band { padding: 22px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.course .band i { width: 60px; height: 60px; border-radius: 18px; background: #fff; display: flex; align-items: center; justify-content: center; }
+.course .band em { font-style: normal; font-size: 13px; font-weight: 600; background: #fff; padding: 7px 12px; border-radius: 999px; }
+.course .body { padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
+.course h3 { font-size: 20px; } .course p { margin: 0; font-size: 14px; }
+.course ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.course li { display: flex; align-items: center; gap: 10px; } .course li.done { color: var(--muted); }
+.course li i { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #EEF0F4; color: var(--muted); font: 600 12px var(--body); font-style: normal; display: flex; align-items: center; justify-content: center; }
+.course li.done i { background: #D7F5E6; color: var(--good-ink); }
+.course .bar { height: 8px; border-radius: 999px; background: #EEF0F4; overflow: hidden; } .course .bar div { height: 100%; background: var(--accent); border-radius: 999px; }
+.side .mine { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.side .mine a.plain, .side .mine button.plain { padding: 10px 14px; border-radius: 10px; color: var(--ink); font-weight: 500; font-size: 14px; }
+.side .mine a.plain:hover { background: #F1F2F6; }
+.side .mine button[lang] { color: var(--accent-ink); }
+@media (max-width: 860px) { .side .mine { flex-direction: row; flex-wrap: wrap; } .side .foot { flex-wrap: wrap; gap: 6px; } }

@@ -1,8 +1,27 @@
+import type preact from 'preact';
 import { api } from '../api';
 import { Brand, LangSwitch, Link, Sponsor } from '../components/ui';
-import { COURSES, COURSE_IDS, MODULES, REQUIRED, WORLDS, courseItems, lessonOf, moduleDone, nextItem, pathFor } from '../shared/course';
+import { COURSES, COURSE_IDS, MODULES, REQUIRED, WORLDS, courseItems, coursePath, dailyFor, lessonOf, moduleDone, nextItem, pathFor, type CourseId } from '../shared/course';
 import type { PageProps } from '../main';
-import { lang, t } from '../i18n';
+import { lang, locale, t } from '../i18n';
+
+const icon = (path: preact.ComponentChildren) => <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{path}</svg>;
+/** Each short course has its own colour and picture. */
+const COURSE_LOOK: Record<CourseId, { tint: string; ink: string; icon: preact.ComponentChildren }> = {
+  work: { tint: '#ECECFE', ink: '#2A27B8', icon: icon(<><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18" /></>) },
+  parents: { tint: '#D7F5E6', ink: '#0B5B3A', icon: icon(<><circle cx="8" cy="7" r="3" /><circle cx="17" cy="10" r="2" /><path d="M2 20c0-3.500 2.500-6 6-6s6 2.500 6 6M14 20c0-2.500 1.200-4 3-4s3 1.500 3 4" /></>) },
+  business: { tint: '#FFE9D2', ink: '#8A4B08', icon: icon(<><path d="M4 10l1.500-6h13L20 10M4 10v10h16V10M4 10h16M10 20v-5h4v5" /></>) },
+};
+
+/** Monday to Sunday of this week (the server's days), with the daily challenges done. */
+function weekOf(done: string[]) {
+  const now = new Date(), today = now.toISOString().slice(0, 10);
+  const monday = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - ((now.getUTCDay() + 6) % 7) * 86400000;
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday + i * 86400000), iso = d.toISOString().slice(0, 10);
+    return { name: d.toLocaleDateString(locale ?? 'en-GB', { weekday: 'short', timeZone: 'UTC' }), done: done.includes(`daily.${iso}`), today: iso === today };
+  });
+}
 
 const CTA = { lesson: 'Start the lesson', task: 'Try the task', playground: 'Open the playground' } as const;
 const LINE = {
@@ -18,6 +37,8 @@ export function Home({ me }: PageProps) {
   const step = next ? (next.split('.')[1] as keyof typeof CTA) : 'lesson';
   const doneCount = REQUIRED.filter((i) => me.done.includes(i)).length;
   const about = me.prefs.world ? WORLDS[me.prefs.world].about : null;
+
+  const today = new Date().toISOString().slice(0, 10), doneToday = me.done.includes(`daily.${today}`), week = weekOf(me.done);
 
   async function signOut() { await api.logout().catch(() => {}); location.assign('/'); }
 
@@ -35,7 +56,11 @@ export function Home({ me }: PageProps) {
         <Link to="/certificate">Certificate</Link>
       </div>
       <div class="foot">
-        <LangSwitch />
+        <div class="mine">
+          <Link to="/welcome" class="plain">Change my choices</Link>
+          <button class="plain" onClick={signOut}>Sign out on this device</button>
+          <LangSwitch />
+        </div>
         {me.sponsor.name && <div class="by"><Sponsor me={me} /></div>}
       </div>
     </div></nav>
@@ -102,39 +127,85 @@ export function Home({ me }: PageProps) {
         </div>
       </div>
 
-      <div class="col">
-        <h2 style={{ fontSize: '20px' }}>More to explore</h2>
-        <div class="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
-          {[
-            ['/daily', 'Daily challenge', me.done.includes(`daily.${new Date().toISOString().slice(0, 10)}`) ? 'Done for today. A new one tomorrow.' : 'One small prompt, two minutes. Keeps your streak going.'],
-            ['/talk', 'Talk to Mira', 'Speak with her out loud, or practise a real conversation: a landlord, an interviewer or a customer.'],
-            ['/keep', 'Something to keep', 'Make a recipe card, a poem or your own AI cheat sheet to print.'],
-            ['/privacy', 'Privacy check', me.done.includes('bonus.privacy') ? 'Done. Play again any time.' : 'What is safe to paste into an AI, and what is not?'],
-          ].map(([to, title, text]) => <Link to={to} class="card extra"><b style={{ fontSize: '17px' }}>{title}</b><span class="muted" style={{ fontSize: '14px' }}>{text}</span></Link>)}
-        </div>
-      </div>
+      <section class="col">
+        <div class="sec-head"><h2>Practise today</h2><span class="muted">Small things that keep the habit going</span></div>
+        <div class="row" style={{ gap: '20px' }}>
+          <div class="daily night">
+            <div class="row" style={{ alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <span class="eyebrow">Daily challenge · 2 minutes</span>
+              {me.streak >= 2 && <span class="pill mint">{t('{n}-day streak', { n: me.streak })}</span>}
+            </div>
+            <h3>{dailyFor(today)}</h3>
+            <div class="week" role="img" aria-label={t('This week: {n} of 7 daily challenges done', { n: week.filter((d) => d.done).length })}>
+              {week.map((d) => (
+                <div class={d.done ? 'done' : d.today ? 'today' : ''}>
+                  <i>{d.done && <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 9.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>}</i>
+                  <span data-keep>{d.name}</span>
+                </div>
+              ))}
+            </div>
+            <div class="row" style={{ alignItems: 'center', gap: '18px', marginTop: 'auto' }}>
+              <Link to="/daily" class="btn light">{doneToday ? 'Do it again' : "Start today's challenge"}</Link>
+              <span class="muted" style={{ fontSize: '14px' }}>{doneToday ? 'Done for today. A new one tomorrow.' : 'A new prompt every day'}</span>
+            </div>
+          </div>
 
-      <div class="col" id="courses">
-        <h2 style={{ fontSize: '20px' }}>More short courses</h2>
-        <div class="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
+          <div class="col acts">
+            <Link to="/talk" class="act">
+              <i style={{ background: 'var(--accent-tint)', color: 'var(--accent)' }}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0014 0M12 18v3" /></svg></i>
+              <div><b>Talk to Mira</b><span>Speak out loud, or rehearse a real conversation</span></div>
+              <em style={{ background: 'var(--accent-tint)', color: 'var(--accent-ink)' }}>Voice</em>
+            </Link>
+            <Link to="/keep" class="act">
+              <i style={{ background: '#FFE9D2', color: '#8A4B08' }}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M9 11h7M9 15h7M9 7h3" /></svg></i>
+              <div><b>Something to keep</b><span>A recipe card, a poem or your own AI cheat sheet</span></div>
+              <em style={{ background: '#FFE9D2', color: '#8A4B08' }}>Print it</em>
+            </Link>
+            <Link to="/privacy" class="act">
+              <i style={{ background: '#D7F5E6', color: 'var(--good-ink)' }}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.500-3 8-7 10-4-2-7-5.500-7-10V6z" /><path d="M9 12l2 2 4-4" /></svg></i>
+              <div><b>Privacy check</b><span>What is safe to paste into an AI, and what is not?</span></div>
+              <em style={{ background: '#D7F5E6', color: 'var(--good-ink)' }}>{me.done.includes('bonus.privacy') ? 'Done' : '2 minutes'}</em>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section class="col" id="courses">
+        <div class="sec-head"><h2>Short courses</h2><span class="muted">Three modules each, about 15 minutes, with their own certificate</span></div>
+        <div class="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
           {COURSE_IDS.map((id) => {
-            const steps = courseItems(id), n = steps.filter((i) => me.done.includes(i)).length;
+            const c = COURSES[id], look = COURSE_LOOK[id], steps = courseItems(id);
+            const n = steps.filter((i) => me.done.includes(i)).length, complete = n === steps.length;
+            const next = steps.find((i) => !me.done.includes(i));
             return (
-              <Link to={`/course/${id}`} class="card extra">
-                <span class="eyebrow">{n === steps.length ? 'Complete' : n > 0 ? t('{n} of {total} steps', { n, total: steps.length }) : 'Three short modules'}</span>
-                <b style={{ fontSize: '18px' }}>{COURSES[id].title}</b>
-                <span class="muted" style={{ fontSize: '14px' }}>{COURSES[id].blurb}</span>
-              </Link>
+              <article class="course">
+                <div class="band" style={{ background: look.tint }}>
+                  <i style={{ color: look.ink }}>{look.icon}</i>
+                  <em style={{ color: look.ink }}>{complete ? 'Certificate earned' : n > 0 ? 'In progress' : 'New'}</em>
+                </div>
+                <div class="body">
+                  <h3>{c.title}</h3>
+                  <p class="muted">{c.blurb}</p>
+                  <ol>
+                    {c.modules.map((_, i) => {
+                      const done = me.done.includes(`${id}.${i + 1}.lesson`) && me.done.includes(`${id}.${i + 1}.task`);
+                      return <li class={done ? 'done' : ''}><i>{done ? <svg width="11" height="11" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 9.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" /></svg> : i + 1}</i>{lessonOf(lang, i + 1, id).title}</li>;
+                    })}
+                  </ol>
+                  <div class="col" style={{ gap: '8px', marginTop: 'auto' }}>
+                    <div class="bar"><div style={{ width: `${(n / steps.length) * 100}%` }} /></div>
+                    <span class="muted" style={{ fontSize: '13px' }}>{n === 0 ? 'Not started yet' : t('{n} of {total} steps done', { n, total: steps.length })}</span>
+                  </div>
+                  {complete
+                    ? <Link to={`/course/${id}/certificate`} class="btn ghost">See my certificate</Link>
+                    : <Link to={n === 0 ? `/course/${id}` : coursePath(next!)} class="btn">{n === 0 ? 'Start the course' : 'Continue'}</Link>}
+                </div>
+              </article>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      <div class="row" style={{ gap: '12px', alignItems: 'center' }}>
-        <Link to="/welcome" class="btn ghost">Change my choices</Link>
-        <button class="btn ghost" onClick={signOut}>Sign out on this device</button>
-        <span class="muted" style={{ fontSize: '14px' }}>Your progress is saved with your access code.</span>
-      </div>
     </div>
     </div>
   );

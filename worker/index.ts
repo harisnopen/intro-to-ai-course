@@ -89,7 +89,7 @@ async function loadMe(env: Env, l: Learner): Promise<Me> {
     return [id, last && steps.every((i) => items.includes(i)) ? day(last) : null];
   })) as Record<CourseId, string | null>;
   return {
-    name: l.name,
+    name: null,   // names are never kept on the server; a first name, if given, stays in the learner's browser
     prefs: JSON.parse(l.prefs || '{}'),
     sponsor: { name: sponsor?.name ?? '', logoUrl: sponsor?.logo_url ?? null, welcome: sponsor?.welcome ?? null },
     done: items,
@@ -167,9 +167,9 @@ app.put('/api/me', async (c) => {
   if (p.world && p.world in WORLDS) prefs.world = p.world;
   if (p.goal && p.goal in GOALS) prefs.goal = p.goal;
   if (p.pace && p.pace in PACES) prefs.pace = p.pace;
-  const name = typeof body.name === 'string' ? body.name.trim().slice(0, 60) || null : l.name;
-  await c.env.DB.prepare('UPDATE learners SET name = ?, prefs = ? WHERE id = ?').bind(name, JSON.stringify(prefs), l.id).run();
-  return c.json(await loadMe(c.env, { ...l, name, prefs: JSON.stringify(prefs) }));
+  // only the three choices are saved; a name sent by an older copy of the app is ignored
+  await c.env.DB.prepare('UPDATE learners SET prefs = ? WHERE id = ?').bind(JSON.stringify(prefs), l.id).run();
+  return c.json(await loadMe(c.env, { ...l, prefs: JSON.stringify(prefs) }));
 });
 
 app.post('/api/progress', async (c) => {

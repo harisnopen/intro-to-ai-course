@@ -58,7 +58,8 @@ export function Personalise({ me, setMe }: PageProps) {
           <div class="col" style={{ gap: '8px' }}>
             <label for="name" style={{ fontFamily: 'var(--display)', fontWeight: 600, fontSize: '18px' }}>What should Mira call you?</label>
             <input id="name" class="field" style={{ maxWidth: '360px' }} value={name} maxLength={60} autocomplete="given-name"
-              onInput={(e) => setName((e.target as HTMLInputElement).value)} placeholder="First name (optional)" />
+              onInput={(e) => setName((e.target as HTMLInputElement).value)} placeholder="First name (optional)" aria-describedby="name-note" />
+            <span id="name-note" class="muted" style={{ fontSize: '13px' }}>Stays on this device. We do not store your name.</span>
           </div>
           <Choice title="What best describes you?" options={WORLDS} value={world} onPick={setWorld} />
           <Choice title="What do you want most?" options={GOALS} value={goal} onPick={setGoal} />

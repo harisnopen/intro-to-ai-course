@@ -105,7 +105,8 @@ export function Verify({ id, course }: { id: string; course?: string }) {
         ? <div class="card"><h1 style={{ fontSize: '24px' }}>We can't confirm this certificate</h1><p class="muted">{t('The number {id} does not match a completed course. Check the number printed on the certificate.', { id: id.toUpperCase() })}</p></div>
         : <div class="card" style={{ gap: '10px' }}>
             <span class="pill" style={{ alignSelf: 'flex-start', background: '#D7F5E6', color: 'var(--good-ink)', fontWeight: 600 }}>Certificate confirmed</span>
-            <h1 style={{ fontSize: '28px' }}>{t('{name} completed {course}', { name: state.name || t('A learner'), course: t(state.course) })}</h1>
+            <h1 style={{ fontSize: '28px' }}>{t('This certificate is genuine: {course}', { course: t(state.course) })}</h1>
+            <p class="muted">Learners' names are not stored, so check that the number on the certificate matches the one below.</p>
             <p class="muted">{t('Completed on {date}', { date: longDate(state.finishedOn) })}{state.sponsor ? `, ${t('made possible by {name}', { name: state.sponsor })}` : ''}. {t('Certificate {id}', { id: state.certificateId })}.</p>
             <p style={{ color: '#333C52' }}>{state.about}</p>
           </div>}

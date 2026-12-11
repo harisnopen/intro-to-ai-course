@@ -5,6 +5,11 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+// What Mira calls the learner. It never leaves this device: the server does not store names.
+const NAME_KEY = 'firstName';
+function rememberName(name: string) { try { const n = name.trim().slice(0, 60); if (n) localStorage.setItem(NAME_KEY, n); else localStorage.removeItem(NAME_KEY); } catch { /* private browsing */ } }
+function named(me: Me): Me { try { return { ...me, name: localStorage.getItem(NAME_KEY) }; } catch { return me; } }
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -25,16 +30,17 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export const api = {
-  me: () => call<Me>('GET', 'me'),
-  redeem: (code: string) => call<Me>('POST', 'redeem', { code }),
-  save: (patch: { name?: string; prefs?: Prefs }) => call<Me>('PUT', 'me', patch),
-  done: (item: string, score?: number) => call<Me>('POST', 'progress', { item, score }),
+  me: () => call<Me>('GET', 'me').then(named),
+  redeem: (code: string) => call<Me>('POST', 'redeem', { code }).then(named),
+  /** The first name is kept in this browser only; just the choices go to the server. */
+  save: (patch: { name?: string; prefs?: Prefs }) => { if (patch.name !== undefined) rememberName(patch.name); return call<Me>('PUT', 'me', { prefs: patch.prefs }).then(named); },
+  done: (item: string, score?: number) => call<Me>('POST', 'progress', { item, score }).then(named),
   ask: (text: string, module: number, course?: string) => call<{ answer: string; aiLeftToday: number }>('POST', 'ask', { text, module, course }),
   playground: (text: string) => call<{ answer: string; aiLeftToday: number }>('POST', 'playground', { text }),
   roleplay: (scenario: string, messages: { role: 'user' | 'assistant'; content: string }[], coach = false) =>
     call<{ answer: string; aiLeftToday: number }>('POST', 'roleplay', { scenario, messages, coach }),
   talk: (scenario: string) => call<{ token: string; prompt: string; firstMessage: string }>('POST', 'talk/session', { scenario }),
-  feedback: (rating: number, recommend: boolean, comment: string) => call<Me>('POST', 'feedback', { rating, recommend, comment }),
+  feedback: (rating: number, recommend: boolean, comment: string) => call<Me>('POST', 'feedback', { rating, recommend, comment }).then(named),
   logout: () => call<{ ok: true }>('POST', 'logout'),
   // public
   verify: (id: string, course?: string) => call<{ valid: boolean; name: string | null; sponsor: string; course: string; about: string; finishedOn: string; certificateId: string }>('GET', `open/verify/${encodeURIComponent(id)}${course ? `?course=${encodeURIComponent(course)}` : ''}`),

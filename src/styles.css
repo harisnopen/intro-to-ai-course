@@ -294,3 +294,4 @@ a.ready { display: flex; align-items: center; gap: 14px; text-decoration: none; 
   /* one landscape A4 sheet: 255mm wide keeps the whole certificate on the first page */
   .cert2 { max-width: 255mm; margin: 0 auto; } .cert2 .sheet { border: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+.privacy { display: flex; gap: 12px; align-items: flex-start; background: #D7F5E6; color: var(--good-ink); border-radius: 14px; padding: 14px 16px; font-size: 15px; line-height: 1.5; } .privacy svg { flex: none; margin-top: 1px; }

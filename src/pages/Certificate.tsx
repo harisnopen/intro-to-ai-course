@@ -13,7 +13,9 @@ const longDate = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateStrin
 export function Certificate({ me, setMe, course }: PageProps & { course?: CourseId }) {
   const what = course ? COURSES[course] : MAIN, steps = course ? courseItems(course) : REQUIRED;
   const finishedOn = course ? me.courses[course] : me.finishedOn, back = course ? `/course/${course}` : '/home';
-  const [name, setName] = useState(me.name ?? '');
+  // The name exists only in this page while it is open: never sent to the server, never saved on the device.
+  const [name, setName] = useState('');
+  const [shown, setShown] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [rating, setRating] = useState(0);
@@ -42,24 +44,21 @@ export function Certificate({ me, setMe, course }: PageProps & { course?: Course
     );
   }
 
-  async function saveName(e: Event) {
-    e.preventDefault(); setBusy(true); setError('');
-    try { setMe(await api.save({ name })); } catch (err) { setError((err as Error).message); }
-    setBusy(false);
-  }
-
   return (
     <div class="page narrow">
       <div class="top no-print" style={{ justifyContent: 'space-between' }}><Brand /><Link to={back} class="btn ghost">Back to my course</Link></div>
 
-      {!me.name && (
-        <form class="card no-print" onSubmit={saveName}>
-          <label for="cn" style={{ fontWeight: 600 }}>Which name should appear on your certificate?</label>
+      {!shown && (
+        <form class="card no-print" onSubmit={(e) => { e.preventDefault(); setShown(name.trim()); }}>
+          <label for="cn" style={{ fontFamily: 'var(--display)', fontWeight: 600, fontSize: '19px' }}>Which name should appear on your certificate?</label>
           <div class="row" style={{ gap: '12px' }}>
-            <input id="cn" class="field" style={{ flex: '1 1 240px' }} value={name} maxLength={60} required autocomplete="name" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
-            <button class="btn" disabled={busy}>Add my name</button>
+            <input id="cn" class="field" style={{ flex: '1 1 240px' }} value={name} maxLength={60} required autocomplete="name" aria-describedby="cn-note" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
+            <button class="btn" disabled={!name.trim()}>Create my certificate</button>
           </div>
-          {error && <p class="error" role="alert">{error}</p>}
+          <div id="cn-note" class="privacy">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></svg>
+            <span><b>We do not keep your name.</b> It is not sent to us or saved anywhere in our systems. It is used only here, in your browser, to create this certificate, and it is gone when you leave this page. You will be asked again next time.</span>
+          </div>
         </form>
       )}
 
@@ -77,7 +76,7 @@ export function Certificate({ me, setMe, course }: PageProps & { course?: Course
           </div>
           <span class="kicker">Certificate of completion</span>
           <p class="small">This certifies that</p>
-          <p class="who" data-keep>{me.name || t('[Your name]')}</p>
+          <p class="who" data-keep>{shown || t('[Your name]')}</p>
           <i class="rule" />
           <p class="small">has completed the course</p>
           <p class="what">{what.title}</p>
@@ -92,14 +91,14 @@ export function Certificate({ me, setMe, course }: PageProps & { course?: Course
       </div></div>
 
       <div class="row no-print" style={{ gap: '12px', alignItems: 'center' }}>
-        <button class="btn" onClick={() => window.print()}>Print or save as PDF</button>
-        {me.name && <button class="btn ghost" onClick={() => setMe({ ...me, name: null })}>Change the name</button>}
+        <button class="btn" onClick={() => window.print()} disabled={!shown}>Print or save as PDF</button>
+        {shown && <button class="btn ghost" onClick={() => setShown('')}>Change the name</button>}
         <span class="muted" style={{ fontSize: '14px' }}>In the print window, choose “Save as PDF” to keep a copy.</span>
       </div>
 
       <div class="card no-print">
         <h2 style={{ fontSize: '19px' }}>Share it</h2>
-        <p class="muted" style={{ fontSize: '15px' }}>Anyone with this link can confirm your certificate. It shows your name, the course and the date, nothing else.</p>
+        <p class="muted" style={{ fontSize: '15px' }}>Anyone with this link can confirm that this certificate is genuine. It shows the course and the date. It does not show your name, because we do not keep it.</p>
         <div class="row" style={{ gap: '12px', alignItems: 'center' }}>
           <a class="btn" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(verifyUrl)}`} target="_blank" rel="noopener">Share on LinkedIn</a>
           <button class="btn ghost" onClick={() => navigator.clipboard.writeText(verifyUrl).then(() => setCopied(true), () => {})}>{copied ? 'Link copied' : 'Copy the link'}</button>

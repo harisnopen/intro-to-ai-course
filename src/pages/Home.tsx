@@ -32,7 +32,7 @@ export function Home({ me }: PageProps) {
 
   const today = new Date().toISOString().slice(0, 10), doneToday = me.done.includes(`daily.${today}`), week = weekOf(me.done);
 
-  async function signOut() { await api.logout().catch(() => {}); location.assign('/'); }
+  async function signOut() { await api.logout().catch(() => {}); try { localStorage.removeItem('firstName'); } catch { /* nothing saved */ } location.assign('/'); }
 
   return (
     <div class="shell">

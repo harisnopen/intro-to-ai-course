@@ -324,4 +324,11 @@ export const UI: Record<string, string> = {
   "You know which tool fits which job. That saves you time every day.": "Ξέρεις ποιο εργαλείο ταιριάζει σε κάθε δουλειά. Αυτό σου γλιτώνει χρόνο κάθε μέρα.",
   "You can spot the warning signs. Slow down, check, and you stay in control.": "Αναγνωρίζεις τα σημάδια κινδύνου. Κόψε ταχύτητα, έλεγξε, και έχεις εσύ τον έλεγχο.",
   "All six modules done. Your certificate is waiting for you.": "Και οι έξι ενότητες ολοκληρώθηκαν. Το πιστοποιητικό σου σε περιμένει.",
+  "Stays on this device. We do not store your name.": "Μένει σε αυτή τη συσκευή. Δεν αποθηκεύουμε το όνομά σου.",
+  "Create my certificate": "Δημιούργησε το πιστοποιητικό μου",
+  "We do not keep your name.": "Δεν κρατάμε το όνομά σου.",
+  "It is not sent to us or saved anywhere in our systems. It is used only here, in your browser, to create this certificate, and it is gone when you leave this page. You will be asked again next time.": "Δεν στέλνεται σε εμάς και δεν αποθηκεύεται πουθενά στα συστήματά μας. Χρησιμοποιείται μόνο εδώ, στον browser σου, για να δημιουργηθεί αυτό το πιστοποιητικό, και χάνεται μόλις φύγεις από τη σελίδα. Την επόμενη φορά θα σε ρωτήσουμε ξανά.",
+  "Anyone with this link can confirm that this certificate is genuine. It shows the course and the date. It does not show your name, because we do not keep it.": "Όποιος έχει αυτόν τον σύνδεσμο μπορεί να επιβεβαιώσει ότι το πιστοποιητικό είναι γνήσιο. Δείχνει το πρόγραμμα και την ημερομηνία. Δεν δείχνει το όνομά σου, γιατί δεν το κρατάμε.",
+  "This certificate is genuine: {course}": "Το πιστοποιητικό είναι γνήσιο: {course}",
+  "Learners' names are not stored, so check that the number on the certificate matches the one below.": "Τα ονόματα των εκπαιδευομένων δεν αποθηκεύονται, γι' αυτό έλεγξε ότι ο αριθμός στο πιστοποιητικό είναι ίδιος με τον παρακάτω.",
 };

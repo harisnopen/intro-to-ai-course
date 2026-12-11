@@ -221,3 +221,4 @@ button.plain:hover { background: #F1F2F6; }
 }
 .stage.closeup { min-height: 620px; }
 @media (max-width: 600px) { .stage.closeup { min-height: 520px; } }
+@media (max-width: 860px) { .side { min-width: 0; width: 100%; } .side .in { min-width: 0; width: 100%; } .side .links { min-width: 0; } }

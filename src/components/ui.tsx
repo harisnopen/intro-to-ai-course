@@ -10,8 +10,8 @@ export const Back = ({ to, label }: { to: string; label: string }) => (
   </a>
 );
 
-export const Link = (p: { to: string; class?: string; children: ComponentChildren }) => (
-  <a class={p.class} href={p.to} onClick={(e) => { e.preventDefault(); go(p.to); }}>{p.children}</a>
+export const Link = (p: { to: string; class?: string; title?: string; children: ComponentChildren }) => (
+  <a class={p.class} title={p.title} href={p.to} onClick={(e) => { e.preventDefault(); go(p.to); }}>{p.children}</a>
 );
 
 export const Brand = () => <Link to="/" class="brand"><i />Intro to AI</Link>;

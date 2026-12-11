@@ -63,6 +63,9 @@ export function Home({ me }: PageProps) {
   const today = new Date().toISOString().slice(0, 10), doneToday = me.done.includes(`daily.${today}`), week = weekOf(me.done);
 
   const [panel, setPanel] = useState<'' | 'code' | 'delete'>('');
+  // the menu can be folded down to its icons; the choice is remembered on this device
+  const [mini, setMini] = useState(() => { try { return localStorage.getItem('menu') === 'mini'; } catch { return false; } });
+  function toggleMenu() { const next = !mini; setMini(next); setPanel(''); try { localStorage.setItem('menu', next ? 'mini' : 'full'); } catch { /* not remembered */ } }
   const [busy, setBusy] = useState(false);
   async function removeAll() {
     setBusy(true);
@@ -72,24 +75,29 @@ export function Home({ me }: PageProps) {
 
   return (
     <div class="shell">
-    <nav class="side" aria-label="Course"><div class="in">
-      <Brand />
+    <nav class={`side ${mini ? 'mini' : ''}`} aria-label="Course"><div class="in">
+      <div class="side-top">
+        <Brand />
+        <button class="fold" onClick={toggleMenu} aria-expanded={!mini} aria-label={mini ? 'Show the menu' : 'Hide the menu'} title={mini ? 'Show the menu' : 'Hide the menu'}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" /><path d={mini ? 'M13.5 9.5L16 12l-2.5 2.5' : 'M16 9.5L13.5 12l2.5 2.5'} /></svg>
+        </button>
+      </div>
       <div class="links">
-        <Link to="/home" class="on">{ico('M3.5 11.5L12 4l8.5 7.5M6 10v10h12V10')}My course</Link>
-        <Link to="/talk">{ico('M9 6a3 3 0 016 0v5a3 3 0 01-6 0zM5 11a7 7 0 0014 0M12 18v3')}Talk to Mira</Link>
-        <Link to="/playground">{ico('M5 4h14a2 2 0 012 2v8a2 2 0 01-2 2h-7l-5 4v-4H5a2 2 0 01-2-2V6a2 2 0 012-2zM8 8l2.5 2L8 12M13 12h3')}Playground</Link>
-        <Link to="/daily">{ico('M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2zM3 10h18M8 3v4M16 3v4')}Daily challenge</Link>
-        <a href="#courses">{ico('M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 21V5M9 7h6')}Short courses</a>
-        <a href="#badges">{ico('M12 3a6 6 0 100 12 6 6 0 000-12zM8.5 14l-1.5 7 5-3 5 3-1.5-7')}Badges</a>
-        <Link to="/certificate">{ico('M5 4h14v12H5zM8 8h8M8 11h5M9 16v4l3-2 3 2v-4')}Certificate</Link>
+        <Link to="/home" class="on" title="My course">{ico('M3.5 11.5L12 4l8.5 7.5M6 10v10h12V10')}My course</Link>
+        <Link to="/talk" title="Talk to Mira">{ico('M9 6a3 3 0 016 0v5a3 3 0 01-6 0zM5 11a7 7 0 0014 0M12 18v3')}Talk to Mira</Link>
+        <Link to="/playground" title="Playground">{ico('M5 4h14a2 2 0 012 2v8a2 2 0 01-2 2h-7l-5 4v-4H5a2 2 0 01-2-2V6a2 2 0 012-2zM8 8l2.5 2L8 12M13 12h3')}Playground</Link>
+        <Link to="/daily" title="Daily challenge">{ico('M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2zM3 10h18M8 3v4M16 3v4')}Daily challenge</Link>
+        <a href="#courses" title="Short courses">{ico('M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 21V5M9 7h6')}Short courses</a>
+        <a href="#badges" title="Badges">{ico('M12 3a6 6 0 100 12 6 6 0 000-12zM8.5 14l-1.5 7 5-3 5 3-1.5-7')}Badges</a>
+        <Link to="/certificate" title="Certificate">{ico('M5 4h14v12H5zM8 8h8M8 11h5M9 16v4l3-2 3 2v-4')}Certificate</Link>
       </div>
       <div class="foot">
         <div class="links small" role="group" aria-label={t('My account')}>
           <span class="label">My account</span>
-          <Link to="/welcome">{ico('M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M19 17h1M16 5v4M10 10v4M17.5 15v4')}My choices</Link>
-          <button onClick={() => setPanel(panel === 'code' ? '' : 'code')} aria-expanded={panel === 'code'}>{ico('M14 10a4 4 0 10-3.5 3.97L8 16.5V19h2.5v-2H13v-2.5l1.03-1.03A4 4 0 0014 10zM15.5 8.5h.01')}My access code</button>
-          <button onClick={signOut}>{ico('M10 4H6a2 2 0 00-2 2v12a2 2 0 002 2h4M15 8l4 4-4 4M19 12H9')}Sign out</button>
-          <button class="danger" onClick={() => setPanel(panel === 'delete' ? '' : 'delete')} aria-expanded={panel === 'delete'}>{ico('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6')}Delete my data</button>
+          <Link to="/welcome" title="My choices">{ico('M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M19 17h1M16 5v4M10 10v4M17.5 15v4')}My choices</Link>
+          <button onClick={() => { if (mini) toggleMenu(); setPanel(panel === 'code' ? '' : 'code'); }} aria-expanded={panel === 'code'}>{ico('M14 10a4 4 0 10-3.5 3.97L8 16.5V19h2.5v-2H13v-2.5l1.03-1.03A4 4 0 0014 10zM15.5 8.5h.01')}My access code</button>
+          <button onClick={signOut} title="Sign out">{ico('M10 4H6a2 2 0 00-2 2v12a2 2 0 002 2h4M15 8l4 4-4 4M19 12H9')}Sign out</button>
+          <button class="danger" onClick={() => { if (mini) toggleMenu(); setPanel(panel === 'delete' ? '' : 'delete'); }} aria-expanded={panel === 'delete'}>{ico('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6')}Delete my data</button>
         </div>
         <div class="langs" role="group" aria-label={t('Language')} data-keep>
           <button aria-pressed={lang === 'en'} lang="en" onClick={() => lang !== 'en' && setLang('en')}>English</button>

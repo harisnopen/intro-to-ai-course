@@ -493,4 +493,6 @@ export const UI: Record<string, string> = {
   "My choices": "Οι επιλογές μου",
   "Sign out": "Αποσύνδεση",
   "Language": "Γλώσσα",
+  "Hide the menu": "Απόκρυψη του μενού",
+  "Show the menu": "Εμφάνιση του μενού",
 };

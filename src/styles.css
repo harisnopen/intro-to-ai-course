@@ -336,3 +336,20 @@ main:focus { outline: none; }
   .side .links.small a, .side .links.small button { width: auto; white-space: nowrap; }
   .side .langs { min-width: 200px; }
 }
+
+/* the menu can fold down to a strip of icons */
+.side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.side .fold { flex: none; width: 40px; height: 40px; border-radius: 10px; border: 0; background: none; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.side .fold:hover { background: #F1F2F6; color: var(--ink); }
+@media (min-width: 861px) {
+  .side { transition: flex-basis 0.18s ease, max-width 0.18s ease; }
+  .side.mini { flex: 0 0 76px; max-width: 76px; }
+  .side.mini .in { padding: 26px 12px; align-items: center; }
+  .side.mini .side-top { flex-direction: column; gap: 14px; }
+  .side.mini .brand { font-size: 0; gap: 0; padding: 0; }
+  .side.mini .links { align-items: center; width: 100%; }
+  .side.mini .links a, .side.mini .links button { font-size: 0; gap: 0; padding: 0; width: 46px; justify-content: center; }
+  .side.mini .links .label, .side.mini .langs, .side.mini .by, .side.mini .legal-links, .side.mini .codecard { display: none; }
+  .side.mini .links.small { padding-top: 12px; }
+}
+@media (max-width: 860px) { .side .fold { display: none; } }

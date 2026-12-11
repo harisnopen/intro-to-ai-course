@@ -34,6 +34,8 @@ export interface Env {
   MAIL_FROM?: string;
   /** Set to "1" in .dev.vars to get canned AI answers without a Cloudflare login. */
   MOCK_AI?: string;
+  /** Code entries allowed per address per minute (default 10). The tests raise it. */
+  REDEEMS_PER_MINUTE?: string;
   /** How many devices one access code can be signed in on at once. Signing in on one more signs out the oldest. */
   MAX_DEVICES?: string;
   /** The help assistant: a second ElevenLabs agent (`npm run support-agent`), its daily limit, and Pointline ("on" to let it point at the page). */
@@ -69,7 +71,7 @@ async function sha256(text: string) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** "sun4f7k 92qd" -> "SUN4-F7K9-2QD". Codes are 12 letters and digits, shown in groups of four. */
+/** "sun4 f7k9-2qda" -> "SUN4-F7K9-2QDA". Codes are 12 letters and digits, shown in groups of four. */
 export function normaliseCode(raw: string) {
   const s = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
   return s.length === 12 ? `${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}` : null;
@@ -131,7 +133,7 @@ app.post('/api/redeem', async (c) => {
   const tries = await c.env.DB.prepare(
     'INSERT INTO redeem_attempts (ip, minute, count) VALUES (?, ?, 1) ON CONFLICT (ip, minute) DO UPDATE SET count = count + 1 RETURNING count',
   ).bind(ip, minute).first<{ count: number }>();
-  if ((tries?.count ?? 0) > REDEEMS_PER_MINUTE) return c.json({ error: 'Too many tries. Wait a minute and try again.' }, 429);
+  if ((tries?.count ?? 0) > (Number(c.env.REDEEMS_PER_MINUTE) || REDEEMS_PER_MINUTE)) return c.json({ error: 'Too many tries. Wait a minute and try again.' }, 429);
 
   // addresses are only needed for a minute to stop guessing: older rows are removed
   c.executionCtx.waitUntil(c.env.DB.prepare('DELETE FROM redeem_attempts WHERE minute < ?').bind(minute - 60).run());

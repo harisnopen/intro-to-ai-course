@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../api';
 import { lang, t } from '../i18n';
 import { Link } from './ui';
+import { screenCode } from '../shared/util';
 
 type Line = { me: boolean; text: string };
 type Session = { endSession(): Promise<void>; sendUserMessage(text: string): void; sendContextualUpdate(text: string): void };
@@ -43,12 +44,6 @@ function loadPointline(): Promise<Screen | null> {
     };
     document.head.appendChild(s);
   }));
-}
-
-/** "Your code is 4 8 2 - 9 1 3" -> "482913". Only a run of exactly six digits counts. */
-export function screenCode(text: string): string | null {
-  const m = text.replace(/(\d)[\s.\-–,]+(?=\d)/g, '$1').match(/(?<!\d)\d{6}(?!\d)/);
-  return m ? m[0] : null;
 }
 
 export function Support() {

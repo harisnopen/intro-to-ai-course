@@ -1,0 +1,170 @@
+// Tests of the site's API. They start a local copy of the site (no Cloudflare login needed: the AI gives
+// practice answers) with its own throwaway database, and talk to it the way the app does.
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { rmSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { REQUIRED } from '../src/shared/course';
+
+const PORT = 8799, B = `http://localhost:${PORT}`, STATE = '.wrangler/test-state', CONFIG = 'wrangler.offline.jsonc';
+const env = { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' };
+let server: ChildProcess;
+
+/** One signed-in device: remembers its cookie between calls. */
+function device() {
+  let cookie = '';
+  return async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const res = await fetch(B + path, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+    const set = res.headers.get('set-cookie'); if (set) cookie = set.split(';')[0];
+    const text = await res.text(); let data: any = text; try { data = JSON.parse(text); } catch { /* not JSON */ }
+    return { status: res.status, data, headers: res.headers };
+  };
+}
+const admin = (method: string, path: string, body?: unknown) => device()(method, `/api/admin/${path}`, body, { authorization: 'Bearer local-admin' });
+
+let sponsorId = '', dashboard = '', codes: string[] = [];
+async function newCodes(count: number, validUntil?: string) {
+  const made = await admin('POST', `sponsors/${sponsorId}/codes`, { count, validUntil });
+  expect(made.status).toBe(200);
+  const csv = await admin('GET', `sponsors/${sponsorId}/codes.csv?batch=${made.data.batch}`);
+  return { batch: made.data.batch as string, codes: (csv.data as string).trim().split('\n').slice(1).map((l) => l.split(',')[0]) };
+}
+
+beforeAll(async () => {
+  rmSync(STATE, { recursive: true, force: true });
+  execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'intro-to-ai', '--local', '--persist-to', STATE, '-c', CONFIG], { env, stdio: 'ignore' });
+  server = spawn('npx', ['wrangler', 'dev', '-c', CONFIG, '--port', String(PORT), '--persist-to', STATE, '--test-scheduled', '--var', 'REDEEMS_PER_MINUTE:10000'], { env, stdio: 'ignore', detached: true });
+  for (let i = 0; ; i++) {
+    try { if ((await fetch(`${B}/api/open/health`)).ok) break; } catch { /* not up yet */ }
+    if (i > 100) throw new Error('The local site did not start. Run `npm run build` once, then `npm test` again.');
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  expect((await admin('POST', 'sponsors', { name: 'Test Sponsor' })).status).toBe(200);
+  const list = await admin('GET', 'sponsors');
+  sponsorId = list.data.sponsors[0].id; dashboard = list.data.sponsors[0].dashboardToken;
+  codes = (await newCodes(8)).codes;
+});
+afterAll(() => { try { process.kill(-server.pid!); } catch { server?.kill(); } });
+
+describe('signing in with an access code', () => {
+  it('refuses a wrong or malformed code', async () => {
+    const d = device();
+    expect((await d('POST', '/api/redeem', { code: 'nonsense' })).status).toBe(400);
+    expect((await d('POST', '/api/redeem', { code: 'AAAA-BBBB-CCCC' })).status).toBe(404);
+    expect((await d('GET', '/api/me')).status).toBe(401);
+  });
+  it('accepts a code typed in lower case without dashes, and remembers the learner', async () => {
+    const d = device();
+    const first = await d('POST', '/api/redeem', { code: codes[0].toLowerCase().replace(/-/g, ' ') });
+    expect(first.status).toBe(200);
+    expect(first.data.code).toBe(codes[0]);
+    expect(first.data.done).toEqual([]);
+    await d('POST', '/api/progress', { item: 'm1.lesson' });
+    const again = await device()('POST', '/api/redeem', { code: codes[0] });   // a second device
+    expect(again.data.done).toEqual(['m1.lesson']);
+  });
+  it('keeps at most three devices signed in', async () => {
+    const devices = [device(), device(), device(), device()];
+    for (const d of devices) expect((await d('POST', '/api/redeem', { code: codes[1] })).status).toBe(200);
+    expect((await devices[0]('GET', '/api/me')).status).toBe(401);
+    for (const d of devices.slice(1)) expect((await d('GET', '/api/me')).status).toBe(200);
+  });
+});
+
+describe('learner data', () => {
+  it('never stores or returns a name', async () => {
+    const d = device(); await d('POST', '/api/redeem', { code: codes[2] });
+    const saved = await d('PUT', '/api/me', { name: 'Zenobia', prefs: { world: 'student', goal: 'nonsense' } });
+    expect(saved.data.name).toBeNull();
+    expect(saved.data.prefs).toEqual({ world: 'student' });   // unknown choices are ignored
+    expect((await d('GET', '/api/me')).data.name).toBeNull();
+  });
+  it('rejects unknown steps', async () => {
+    const d = device(); await d('POST', '/api/redeem', { code: codes[2] });
+    for (const item of ['m9.task', 'work.4.task', 'anything']) expect((await d('POST', '/api/progress', { item })).status).toBe(400);
+  });
+  it('counts a scored task only at the pass mark', async () => {
+    const d = device(); await d('POST', '/api/redeem', { code: codes[2] });
+    expect((await d('POST', '/api/progress', { item: 'm1.task', score: 4 })).data.done).not.toContain('m1.task');
+    expect((await d('POST', '/api/progress', { item: 'm1.task' })).data.done).not.toContain('m1.task');
+    expect((await d('POST', '/api/progress', { item: 'm1.task', score: 5 })).data.done).toContain('m1.task');
+    expect((await d('POST', '/api/progress', { item: 'm2.task' })).data.done).toContain('m2.task');   // no right or wrong answers
+  });
+  it('finishes the course, and a short course, only when every step is done', async () => {
+    const d = device(); await d('POST', '/api/redeem', { code: codes[3] });
+    for (const item of REQUIRED.slice(0, -1)) await d('POST', '/api/progress', { item, score: 99 });
+    expect((await d('GET', '/api/me')).data.finishedOn).toBeNull();
+    const me = (await d('POST', '/api/progress', { item: REQUIRED[REQUIRED.length - 1], score: 99 })).data;
+    expect(me.finishedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(me.courses.work).toBeNull();
+    const check = await fetch(`${B}/api/open/verify/${me.certificateId}`).then((r) => r.json()) as any;
+    expect(check).toMatchObject({ valid: true, name: null, course: 'Introduction to AI' });
+    expect((await fetch(`${B}/api/open/verify/${me.certificateId}?course=work`)).status).toBe(404);
+  });
+  it('deletes everything on request, and the code then starts afresh', async () => {
+    const d = device(); await d('POST', '/api/redeem', { code: codes[4] });
+    await d('POST', '/api/progress', { item: 'm1.lesson' });
+    expect((await d('DELETE', '/api/me')).status).toBe(200);
+    expect((await d('GET', '/api/me')).status).toBe(401);
+    expect((await device()('POST', '/api/redeem', { code: codes[4] })).data.done).toEqual([]);
+  });
+});
+
+describe('the AI', () => {
+  it('answers, counts the answer, and refuses empty or too-long prompts', async () => {
+    const d = device(); const me = (await d('POST', '/api/redeem', { code: codes[5] })).data;
+    const r = await d('POST', '/api/playground', { text: 'hello' });
+    expect(r.status).toBe(200); expect(r.data.answer).toContain('hello'); expect(r.data.aiLeftToday).toBe(me.aiLeftToday - 1);
+    expect((await d('POST', '/api/playground', { text: '  ' })).status).toBe(400);
+    expect((await d('POST', '/api/playground', { text: 'x'.repeat(601) })).status).toBe(400);
+  });
+  it('needs a signed-in learner', async () => { expect((await device()('POST', '/api/playground', { text: 'hello' })).status).toBe(401); });
+  it('says so when voice or the help assistant are not set up', async () => {
+    const d = device(); await d('POST', '/api/redeem', { code: codes[5] });
+    expect((await d('POST', '/api/speak', { text: 'hi' })).status).toBe(501);
+    expect((await d('POST', '/api/talk/session', { scenario: 'chat' })).status).toBe(501);
+    expect((await device()('POST', '/api/open/support-session')).status).toBe(501);
+  });
+});
+
+describe('code control', () => {
+  it('refuses a last day in the past', async () => { expect((await admin('POST', `sponsors/${sponsorId}/codes`, { count: 1, validUntil: '2020-01-01' })).status).toBe(400); });
+  it('withdraws unused codes, leaves used ones working, and can put them back', async () => {
+    const { batch, codes: [used, unused] } = await newCodes(2, '2099-12-31');
+    const d = device(); expect((await d('POST', '/api/redeem', { code: used })).status).toBe(200);
+    expect((await admin('PUT', `sponsors/${sponsorId}/batches/${batch}`, { withdrawn: true })).data.changed).toBe(1);
+    expect((await device()('POST', '/api/redeem', { code: used })).status).toBe(200);
+    expect((await device()('POST', '/api/redeem', { code: unused })).status).toBe(403);
+    await admin('PUT', `sponsors/${sponsorId}/batches/${batch}`, { withdrawn: false });
+    expect((await device()('POST', '/api/redeem', { code: unused })).status).toBe(200);
+  });
+});
+
+describe('the company side', () => {
+  it('keeps the admin area closed without the password', async () => {
+    expect((await device()('GET', '/api/admin/sponsors')).status).toBe(401);
+    expect((await device()('GET', '/api/admin/sponsors', undefined, { authorization: 'Bearer wrong' })).status).toBe(401);
+  });
+  it('shows a sponsor totals only, and nothing personal', async () => {
+    const r = await fetch(`${B}/api/sponsor/${dashboard}`); const d = await r.json() as any;
+    expect(r.status).toBe(200);
+    expect(d.codes).toBeGreaterThanOrEqual(10); expect(d.completed).toBe(1);
+    expect(d.funnel).toHaveLength(REQUIRED.length);
+    expect(JSON.stringify(d)).not.toMatch(/Zenobia|[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}/);   // no names, no codes
+    expect((await fetch(`${B}/api/sponsor/not-a-real-link`)).status).toBe(404);
+    const csv = await fetch(`${B}/api/sponsor/${dashboard}/report.csv`).then((x) => x.text());
+    expect(csv).toContain('Learners who finished the course,1');
+  });
+  it('answers the sponsor sign-in request the same way for any address', async () => {
+    const r = await device()('POST', '/api/open/sponsor-link', { email: 'someone@example.com' });
+    expect([200, 501]).toContain(r.status);   // 501 here: email is not set up on the test copy
+    expect((await device()('POST', '/api/open/sponsor-enter', { token: 'made-up' })).status).toBe(404);
+  });
+});
+
+describe('pages and housekeeping', () => {
+  it('serves the app for any page address, and JSON errors for unknown API paths', async () => {
+    const page = await fetch(`${B}/course/work`); expect(page.status).toBe(200); expect(await page.text()).toContain('<div id="app">');
+    const api = await fetch(`${B}/api/nothing-here`); expect(api.status).toBe(401);   // behind the learner sign-in
+  });
+  it('runs the daily job without error', async () => { expect((await fetch(`${B}/cdn-cgi/handler/scheduled?cron=0+6+*+*+*`)).status).toBe(200); });
+});

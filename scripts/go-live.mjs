@@ -72,6 +72,13 @@ try {
 step('Building the app');
 execFileSync('npm', ['run', 'build'], { stdio: 'inherit' });
 
+// Nothing goes live if a test fails. To deploy anyway: SKIP_TESTS=1 npm run go-live
+if (!process.env.SKIP_TESTS) {
+  step('Running the tests');
+  try { execFileSync('npm', ['test'], { stdio: 'inherit' }); }
+  catch { console.error('\nA test failed, so nothing was deployed. The lines above say which one. Send them to whoever changed the code last.'); process.exit(1); }
+}
+
 step('Deploying');
 run(['deploy', '-c', config]);
 

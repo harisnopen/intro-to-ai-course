@@ -495,4 +495,5 @@ export const UI: Record<string, string> = {
   "Language": "Γλώσσα",
   "Hide the menu": "Απόκρυψη του μενού",
   "Show the menu": "Εμφάνιση του μενού",
+  "out of 5 · {p}% would recommend": "στα 5 · το {p}% θα το σύστηνε",
 };

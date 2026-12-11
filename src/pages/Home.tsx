@@ -63,8 +63,8 @@ export function Home({ me }: PageProps) {
   const today = new Date().toISOString().slice(0, 10), doneToday = me.done.includes(`daily.${today}`), week = weekOf(me.done);
 
   const [panel, setPanel] = useState<'' | 'code' | 'delete'>('');
-  // the menu can be folded down to its icons; the choice is remembered on this device
-  const [mini, setMini] = useState(() => { try { return localStorage.getItem('menu') === 'mini'; } catch { return false; } });
+  // the menu starts folded down to its icons; opening it is remembered on this device
+  const [mini, setMini] = useState(() => { try { return localStorage.getItem('menu') !== 'full'; } catch { return true; } });   // folded unless the learner opened it
   function toggleMenu() { const next = !mini; setMini(next); setPanel(''); try { localStorage.setItem('menu', next ? 'mini' : 'full'); } catch { /* not remembered */ } }
   const [busy, setBusy] = useState(false);
   async function removeAll() {

@@ -37,13 +37,23 @@ npm run dev:offline                                # http://localhost:8787, cann
 
 ## Put it online
 
-1. `npx wrangler login`
-2. `npx wrangler d1 create intro-to-ai` and paste the printed id into `wrangler.jsonc` (`database_id`).
-3. `npm run db:remote`
-4. `npm run deploy`
-5. `npm run codes -- --sponsor "Company name" --count 500 --logo https://… --remote`
+The `intro-to-ai` database already exists in the HÄST Cloudflare account, with the schema applied; its id is in `wrangler.jsonc`.
 
-Step 5 writes a CSV of codes to hand to the sponsor. The logo URL is optional; without it the sponsor's name is shown.
+Either connect this repository in the Cloudflare dashboard (Workers & Pages, Create, Import a repository; build command `npm run build`, deploy command `npx wrangler deploy`), so every push to `main` deploys, or deploy from your computer:
+
+```sh
+npx wrangler login
+npm run deploy
+```
+
+New codes for a sponsor:
+
+```sh
+npm run codes -- --sponsor "Company name" --count 500 --logo https://… --remote
+```
+
+This writes a CSV of codes to hand to the sponsor. The logo URL is optional; without it the sponsor's name is shown.
+Later schema changes go in `migrations/` and are applied with `npm run db:remote`.
 
 ## Mira's voice
 

@@ -3,9 +3,7 @@ import { api } from '../api';
 import { Brand } from '../components/ui';
 import { MiraStage, type MiraHandle } from '../components/Mira';
 import { speak, type Speaking } from '../components/speech';
-import type { Me } from '../shared/course';
-
-const HELLO = "Hi, I'm Mira. I'm an AI, and I'll be your guide. Enter your code and I'll show you around.";
+import { HELLO, type Me } from '../shared/course';
 
 export function Landing({ onIn }: { onIn: (me: Me) => void }) {
   const [code, setCode] = useState('');

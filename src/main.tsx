@@ -10,6 +10,7 @@ import { Home } from './pages/Home';
 import { Lesson } from './pages/Lesson';
 import { Task } from './pages/Task';
 import { Playground } from './pages/Playground';
+import { Certificate } from './pages/Certificate';
 import { Admin } from './pages/Admin';
 import { SponsorDash } from './pages/SponsorDash';
 
@@ -34,11 +35,15 @@ function App() {
   if (me === undefined) return <div class="page" aria-busy="true" />;
   if (!me) return <Landing onIn={setMe} />;
   const p: PageProps = { me, setMe };
-  switch (path) {
-    case '/welcome': return <Personalise {...p} />;
-    case '/lesson': return <Lesson {...p} />;
-    case '/task': return <Task {...p} />;
-    case '/playground': return <Playground {...p} />;
+  // /lesson/4 and /task/4; plain /lesson and /task mean Module 3, as in the first version of the site
+  const [, page, arg] = path.split('/');
+  const module = Math.min(6, Math.max(1, Number(arg) || 3));
+  switch (page) {
+    case 'welcome': return <Personalise {...p} />;
+    case 'lesson': return <Lesson key={module} {...p} module={module} />;
+    case 'task': return <Task {...p} module={module} />;
+    case 'playground': return <Playground {...p} />;
+    case 'certificate': return <Certificate {...p} />;
     default: return <Home {...p} />;
   }
 }

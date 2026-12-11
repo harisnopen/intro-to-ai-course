@@ -13,12 +13,9 @@ const key = process.env.ELEVENLABS_API_KEY, voice = process.env.ELEVENLABS_VOICE
 const model = process.env.ELEVENLABS_MODEL ?? 'eleven_multilingual_v2';
 if (!key || !voice) { console.error('Set ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID first.'); process.exit(1); }
 
-// Read the lines straight from the course file so the script and the app never disagree.
-const src = readFileSync('src/shared/course.ts', 'utf8');
-const block = src.slice(src.indexOf('lines: ['), src.indexOf('],', src.indexOf('lines: [')));
-const lines = [...block.matchAll(/^\s*"((?:[^"\\]|\\.)*)",?\s*$/gm)].map((m) => JSON.parse(`"${m[1]}"`));
-if (!lines.length) { console.error('No lesson lines found in src/shared/course.ts'); process.exit(1); }
-const jobs = [['hello', "Hi, I'm Mira. I'm an AI, and I'll be your guide. Enter your code and I'll show you around."], ...lines.map((t, i) => [`m3-${i + 1}`, t])];
+// The lines come from the same file the app uses, so the two never disagree.
+const lessons = JSON.parse(readFileSync('src/shared/lessons.json', 'utf8'));
+const jobs = [['hello', lessons.hello], ...Object.entries(lessons.modules).flatMap(([m, lesson]) => lesson.lines.map((t, i) => [`m${m}-${i + 1}`, t]))];
 
 mkdirSync('public/audio', { recursive: true });
 const manifestPath = 'public/audio/manifest.json';

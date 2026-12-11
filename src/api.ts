@@ -26,7 +26,7 @@ export const api = {
   redeem: (code: string) => call<Me>('POST', 'redeem', { code }),
   save: (patch: { name?: string; prefs?: Prefs }) => call<Me>('PUT', 'me', patch),
   done: (item: string, score?: number) => call<Me>('POST', 'progress', { item, score }),
-  ask: (text: string) => call<{ answer: string; aiLeftToday: number }>('POST', 'ask', { text }),
+  ask: (text: string, module: number) => call<{ answer: string; aiLeftToday: number }>('POST', 'ask', { text, module }),
   playground: (text: string) => call<{ answer: string; aiLeftToday: number }>('POST', 'playground', { text }),
   logout: () => call<{ ok: true }>('POST', 'logout'),
 };

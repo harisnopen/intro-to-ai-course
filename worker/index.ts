@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { admin, sponsor } from './company';
-import { GOALS, LESSON_3, MAX_PROMPT_CHARS, PACES, WORLDS, type Me, type Prefs } from '../src/shared/course';
+import { GOALS, MAX_PROMPT_CHARS, PACES, REQUIRED, WORLDS, lessonFor, type Me, type Prefs } from '../src/shared/course';
 
 export interface Env {
   DB: D1Database;
@@ -40,18 +40,37 @@ export function normaliseCode(raw: string) {
   return s.length === 12 ? `${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}` : null;
 }
 
+/** Days in a row with activity, ending today or yesterday. `days` is newest first. */
+function streakOf(days: string[]) {
+  const dayMs = 86400000, at = (offset: number) => new Date(Date.now() - offset * dayMs).toISOString().slice(0, 10);
+  const have = new Set(days);
+  let offset = have.has(at(0)) ? 0 : have.has(at(1)) ? 1 : -1, n = 0;
+  if (offset < 0) return 0;
+  while (have.has(at(offset))) { n++; offset++; }
+  return n;
+}
+
 async function loadMe(env: Env, l: Learner): Promise<Me> {
-  const [sponsor, done, usage] = await Promise.all([
+  // Seeing the course counts as activity for the streak.
+  await env.DB.prepare('INSERT OR IGNORE INTO activity (learner_id, day) VALUES (?, ?)').bind(l.id, today()).run();
+  const [sponsor, done, usage, days] = await Promise.all([
     env.DB.prepare('SELECT name, logo_url FROM sponsors WHERE id = ?').bind(l.sponsor_id).first<{ name: string; logo_url: string | null }>(),
-    env.DB.prepare('SELECT item FROM progress WHERE learner_id = ?').bind(l.id).all<{ item: string }>(),
+    env.DB.prepare('SELECT item, done_at FROM progress WHERE learner_id = ?').bind(l.id).all<{ item: string; done_at: number }>(),
     env.DB.prepare('SELECT count FROM ai_usage WHERE learner_id = ? AND day = ?').bind(l.id, today()).first<{ count: number }>(),
+    env.DB.prepare('SELECT day FROM activity WHERE learner_id = ? ORDER BY day DESC LIMIT 400').bind(l.id).all<{ day: string }>(),
   ]);
+  const items = done.results.map((r) => r.item);
+  const finished = REQUIRED.every((i) => items.includes(i));
+  const lastDone = Math.max(0, ...done.results.filter((r) => REQUIRED.includes(r.item)).map((r) => r.done_at));
   return {
     name: l.name,
     prefs: JSON.parse(l.prefs || '{}'),
     sponsor: { name: sponsor?.name ?? '', logoUrl: sponsor?.logo_url ?? null },
-    done: done.results.map((r) => r.item),
+    done: items,
     aiLeftToday: Math.max(0, Number(env.AI_DAILY_CAP) - (usage?.count ?? 0)),
+    streak: streakOf(days.results.map((d) => d.day)),
+    finishedOn: finished && lastDone ? new Date(lastDone * 1000).toISOString().slice(0, 10) : null,
+    certificateId: l.id.replace(/-/g, '').slice(0, 10).toUpperCase(),
   };
 }
 
@@ -173,17 +192,17 @@ async function runModel(env: Env, system: string, user: string, maxTokens: numbe
   return text.trim();
 }
 
-function aiRoute(system: (l: Learner) => string, maxTokens: number) {
+function aiRoute(system: (module: number) => string, maxTokens: number) {
   return async (c: Context<App>) => {
     const l = c.get('learner');
-    const body = await c.req.json<{ text?: string }>().catch(() => ({} as { text?: string }));
+    const body = await c.req.json<{ text?: string; module?: number }>().catch(() => ({} as { text?: string; module?: number }));
     const text = String(body.text ?? '').trim();
     if (!text) return c.json({ error: 'Type something first.' }, 400);
     if (text.length > MAX_PROMPT_CHARS) return c.json({ error: `Keep it under ${MAX_PROMPT_CHARS} characters.` }, 400);
     const budget = await spendAi(c.env, l.id);
     if (!budget.allowed) return c.json({ error: "You've used today's AI answers. They refill tomorrow.", aiLeftToday: 0 }, 429);
     try {
-      return c.json({ answer: await runModel(c.env, system(l), text, maxTokens), aiLeftToday: budget.left });
+      return c.json({ answer: await runModel(c.env, system(Number(body.module) || 3), text, maxTokens), aiLeftToday: budget.left });
     } catch (e) {
       console.error('AI call failed', e);
       return c.json({ error: 'The AI did not answer. Try again in a moment.', aiLeftToday: budget.left }, 502);
@@ -191,7 +210,7 @@ function aiRoute(system: (l: Learner) => string, maxTokens: number) {
   };
 }
 
-app.post('/api/ask', aiRoute(() => `${MIRA}\n\n${LESSON_3.summary}`, 300));
+app.post('/api/ask', aiRoute((module) => `${MIRA}\n\n${lessonFor(module).summary}`, 300));
 app.post('/api/playground', aiRoute(() => PLAYGROUND, 450));
 
 // ---- Mira's live voice: turns an answer into ElevenLabs speech ----

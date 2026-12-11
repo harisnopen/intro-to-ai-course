@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import type { Me, Step } from '../shared/course';
+import { MODULES, STEP_NAMES, type Me, type Step } from '../shared/course';
 import { go } from '../router';
 
 export const Back = ({ to, label }: { to: string; label: string }) => (
@@ -23,17 +23,15 @@ export function Sponsor({ me }: { me: Me }) {
   );
 }
 
-const STEP_LABELS: Record<Step, string> = { lesson: 'Watch', task: 'Try a task', playground: 'Playground' };
-
-/** Header for the three steps of a module. */
-export function StepTop(p: { me: Me; step: Step; eyebrow: string; title: string; back: string }) {
-  const order: Step[] = ['lesson', 'task', 'playground'];
+/** Header for the steps of a module. */
+export function StepTop(p: { me: Me; module: number; step: Step; eyebrow: string; title: string; back: string }) {
+  const order = MODULES.find((m) => m.id === p.module)?.steps ?? ['lesson', 'task'];
   return (
     <div class="top">
       <Back to={p.back} label="Back" />
       <div class="titles"><span class="eyebrow">{p.eyebrow}</span><h1>{p.title}</h1></div>
-      <div class="steps">
-        {order.map((s) => <span class={s === p.step ? 'on' : p.me.done.includes(`m3.${s}`) ? 'done' : ''}>{STEP_LABELS[s]}</span>)}
+      <div class="steps" style={{ gridTemplateColumns: `repeat(${order.length}, minmax(0, 1fr))`, flexBasis: `${order.length * 100}px` }}>
+        {order.map((s) => <span class={s === p.step ? 'on' : p.me.done.includes(`m${p.module}.${s}`) ? 'done' : ''}>{STEP_NAMES[s]}</span>)}
       </div>
     </div>
   );

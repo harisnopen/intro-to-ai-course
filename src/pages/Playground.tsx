@@ -32,7 +32,7 @@ export function Playground({ me, setMe }: PageProps) {
 
   return (
     <div class="page">
-      <StepTop me={me} step="playground" eyebrow="Module 3 · Playground" title="Build a prompt, watch the answer change" back="/home" />
+      <StepTop me={me} module={3} step="playground" eyebrow="Module 3 · Playground" title="Build a prompt, watch the answer change" back="/home" />
       <div class="row">
         <div class="card grow" style={{ gap: '20px' }}>
           <div class="col" style={{ gap: '4px' }}>
@@ -76,7 +76,7 @@ export function Playground({ me, setMe }: PageProps) {
               <span>{own !== null ? 'Your own words now. Say who it is for, what you want and how it should look.' : TIPS[count]}</span>
             </div>
           </div>
-          {me.done.includes('m3.playground') && <Link to="/home" class="btn ghost">Back to my course</Link>}
+          {me.done.includes('m3.playground') && <Link to={me.done.includes('m4.lesson') ? '/home' : '/lesson/4'} class="btn">{me.done.includes('m4.lesson') ? 'Back to my course' : 'Next: Module 4'}</Link>}
         </div>
       </div>
     </div>

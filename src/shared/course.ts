@@ -1,55 +1,111 @@
-// Course content shared by the app and the Worker. Draft copy: replace with the real syllabus.
+// Course structure and task content, shared by the app and the Worker.
+// Mira's spoken lines live in lessons.json so the recording script can read them too.
+// All of this is draft copy: replace it with the real syllabus.
+import lessons from './lessons.json';
 
-export type ModuleStatus = 'done' | 'current' | 'upcoming';
+export type Step = 'lesson' | 'task' | 'playground';
+export type ModuleId = 1 | 2 | 3 | 4 | 5 | 6;
 
-export const MODULES = [
-  { id: 1, title: 'What AI actually is', meta: 'With Mira · Task: AI or not?', live: false },
-  { id: 2, title: 'How machines learn', meta: 'With Mira · Task: teach a tiny model', live: false },
-  { id: 3, title: 'Talking to AI: prompting', meta: 'With Mira · Task and playground', live: true },
-  { id: 4, title: 'AI in everyday life', meta: 'With Mira · Task: pick the right tool', live: false },
-  { id: 5, title: 'Staying safe and spotting fakes', meta: 'With Mira · Task: real or generated?', live: false },
-  { id: 6, title: 'Your AI future', meta: 'With Mira · Final challenge and certificate', live: false },
-] as const;
+export interface Lesson { title: string; lines: string[]; ideas: string[]; suggested: string[]; summary: string }
+export const HELLO: string = lessons.hello;
+export const LESSONS = lessons.modules as Record<string, Lesson>;
+export const lessonFor = (id: number): Lesson => LESSONS[String(id)] ?? LESSONS['3'];
 
-/** The three steps of a module, in order. Progress items are stored as `m<id>.<step>`. */
-export const STEPS = ['lesson', 'task', 'playground'] as const;
-export type Step = (typeof STEPS)[number];
+export const MODULES: { id: ModuleId; title: string; meta: string; steps: Step[]; badge: string }[] = [
+  { id: 1, title: 'What AI actually is', meta: 'With Mira · Task: AI or not?', steps: ['lesson', 'task'], badge: 'First spark' },
+  { id: 2, title: 'How machines learn', meta: 'With Mira · Task: teach a tiny model', steps: ['lesson', 'task'], badge: 'Pattern spotter' },
+  { id: 3, title: 'Talking to AI: prompting', meta: 'With Mira · Task and playground', steps: ['lesson', 'task', 'playground'], badge: 'Prompt pro' },
+  { id: 4, title: 'AI in everyday life', meta: 'With Mira · Task: pick the right tool', steps: ['lesson', 'task'], badge: 'Everyday helper' },
+  { id: 5, title: 'Staying safe and spotting fakes', meta: 'With Mira · Task: fine, or stop and check?', steps: ['lesson', 'task'], badge: 'Sharp eyes' },
+  { id: 6, title: 'Your AI future', meta: 'With Mira · Final challenge and certificate', steps: ['lesson', 'task'], badge: 'Future ready' },
+];
 
-export const LESSON_3 = {
-  id: 'm3',
-  title: 'Talking to AI: your first real prompt',
-  // Each line is one caption and one audio file (public/audio/m3-<n>.mp3 once generated).
-  lines: [
-    "Hi, I'm Mira. Today you'll ask an AI for something yourself.",
-    "What you type or say to an AI is called a prompt. It is simply your request.",
-    "Watch this. If I ask, write a message, the AI has to guess almost everything.",
-    "Now I ask, write a friendly message inviting my neighbours to a street party on Saturday.",
-    "Same AI, two requests. The second one tells it who, what and when.",
-    "That is the whole trick. Detail in, detail out.",
-    "And if the answer misses, nothing breaks. You just ask again with a little more detail.",
-    "Ready to try? Let's see if you can spot the stronger prompt.",
-  ],
-  ideas: ['A prompt is just your request', 'Detail in, detail out', 'You can always ask again'],
-  suggested: ['What exactly is a prompt?', 'Does the AI understand me like a person does?', 'What if my prompt is bad?'],
-  // Given to the model so Ask Mira stays on the lesson.
-  summary:
-    'Lesson: a prompt is the request a person gives an AI. Vague prompts get vague answers. Adding who it is for, useful details, the format wanted and the tone gets better answers. It is normal to ask again with more detail.',
+/** Every step of the course, in order. A learner who has done all of them has finished. */
+export const REQUIRED: string[] = MODULES.flatMap((m) => m.steps.map((s) => `m${m.id}.${s}`));
+export const pathFor = (item: string) => { const [m, step] = item.split('.'); return step === 'playground' ? '/playground' : `/${step}/${m.slice(1)}`; };
+export const nextItem = (done: string[]) => REQUIRED.find((i) => !done.includes(i));
+export const moduleDone = (id: number, done: string[]) => MODULES.find((m) => m.id === id)!.steps.every((s) => done.includes(`m${id}.${s}`));
+export const STEP_NAMES: Record<Step, string> = { lesson: 'Watch', task: 'Try a task', playground: 'Playground' };
+
+// ---- tasks ----
+export interface ChooseRound {
+  /** What Mira says. */ ask: string;
+  /** Optional thing being judged, shown as a card. */ item?: { kind: string; text: string };
+  options: string[];
+  good: number;
+  why: string;
+  /** Optional checklist shown with the feedback. */ signs?: string[];
+}
+export type TaskDef =
+  | { kind: 'choose'; title: string; big?: boolean; goodLabel?: string; badLabel?: string; wrapUp: string; rounds: ChooseRound[] }
+  | { kind: 'teach'; title: string }
+  | { kind: 'final'; title: string };
+
+const AI_OR_NOT = ['AI', 'Not AI'];
+const FINE_OR_CHECK = ['Looks fine', 'Stop and check'];
+
+export const TASKS: Record<number, TaskDef> = {
+  1: {
+    kind: 'choose', title: 'AI or not?', wrapUp: 'If it learned from examples, it is AI. If it only follows fixed rules, it is not.',
+    rounds: [
+      { ask: 'A calculator adding up your shopping bill.', options: AI_OR_NOT, good: 1, why: 'It follows fixed rules for arithmetic. Nothing was learned from examples.' },
+      { ask: 'Your email moving junk into the spam folder.', options: AI_OR_NOT, good: 0, why: 'The filter learned what junk looks like from millions of emails.' },
+      { ask: 'A maps app changing your route because of traffic ahead.', options: AI_OR_NOT, good: 0, why: 'It predicts traffic from patterns in huge amounts of journey data.' },
+      { ask: 'A hallway light that switches on at 7 pm every day.', options: AI_OR_NOT, good: 1, why: 'A timer follows one fixed rule. It never learns anything.' },
+      { ask: 'A streaming app suggesting what to watch next.', options: AI_OR_NOT, good: 0, why: 'It learns from what you and similar viewers have watched.' },
+      { ask: 'Your phone unlocking when it sees your face.', options: AI_OR_NOT, good: 0, why: 'It learned to recognise your face from the examples you gave it.' },
+      { ask: 'A microwave counting down two minutes.', options: AI_OR_NOT, good: 1, why: 'A countdown is a fixed rule, even if the machine feels smart.' },
+      { ask: 'A chatbot that writes a birthday poem when you ask.', options: AI_OR_NOT, good: 0, why: 'This is generative AI: it creates new text from patterns it learned.' },
+    ],
+  },
+  2: { kind: 'teach', title: 'Teach a tiny model to spot spam' },
+  3: {
+    kind: 'choose', title: 'Which prompt gets the better answer?', big: true, goodLabel: 'Stronger prompt', badLabel: 'Too vague',
+    wrapUp: "Good prompts say who it's for, what you want and how it should look.",
+    rounds: [
+      { ask: 'You want help with dinner tonight. Which one would you send?', options: ['Give me a recipe', 'Give me a 30-minute vegetarian dinner for two using rice, eggs and spinach'], good: 1, why: 'The second prompt gives time, diet, people and ingredients, so the AI has no need to guess.' },
+      { ask: 'You need to email your landlord about a broken heater.', options: ['Write a polite, short email to my landlord: the heater has been broken for 3 days and I need a repair date', 'Write an email about a heater'], good: 0, why: 'The first prompt names the reader, the tone, the facts and what you want to happen.' },
+      { ask: 'Your child asks why the sky is blue.', options: ['Explain why the sky is blue', 'Explain why the sky is blue to a 6-year-old in three sentences'], good: 1, why: 'The second prompt sets the audience and the length. Same question, a far more useful answer.' },
+    ],
+  },
+  4: {
+    kind: 'choose', title: 'Pick the right tool', wrapUp: 'Match the tool to the job, let AI do the first draft, and keep the decisions for yourself.',
+    rounds: [
+      { ask: "You are abroad and can't read the restaurant menu.", options: ['A translation app with your camera', 'An image generator', 'A voice assistant timer'], good: 0, why: 'Point the camera at the menu and it is translated on the spot.' },
+      { ask: 'You got a four-page letter from your insurer and want the key points.', options: ['An image generator', 'A chat assistant', 'A translation app'], good: 1, why: 'Chat assistants are good at summarising long text. Check the summary against the letter for anything important.' },
+      { ask: 'You are cooking with messy hands and need a ten-minute timer.', options: ['A chat assistant on your laptop', 'A voice assistant', 'An image tool'], good: 1, why: 'Voice assistants shine when your hands are busy.' },
+      { ask: 'You need a simple picture for a birthday invitation.', options: ['A translation app', 'A voice assistant', 'An image generator'], good: 2, why: 'Describe the picture you want and an image tool will draw it.' },
+      { ask: 'You must decide whether to sign a loan contract.', options: ['Let the AI decide for you', 'Ask AI to explain the terms, then decide yourself or ask an expert', 'Sign it without reading'], good: 1, why: 'AI can explain difficult wording. The decision, and the responsibility, stay with you.' },
+    ],
+  },
+  5: {
+    kind: 'choose', title: 'Fine, or stop and check?', wrapUp: 'When in doubt: slow down, check the source, and call back on a number you already know.',
+    rounds: [
+      { ask: 'A voice message arrives from a number you do not have saved.', item: { kind: 'Voice message', text: "Hi, it's me. I dropped my phone, this is a friend's number. I need you to send me some money today, I'll explain later. Please don't call, just send it." }, options: FINE_OR_CHECK, good: 1, why: 'A voice can be copied from a few seconds of video. Urgency, money and secrecy together are the classic scam.', signs: ['Urgency and “please don’t call” are pressure tactics.', 'It comes from a number you do not know.', 'Hang up and call the person on the number you already have.'] },
+      { ask: 'You ordered a prescription two days ago.', item: { kind: 'Text message from your saved pharmacy contact', text: 'Your prescription is ready to collect. We are open until 6 pm today.' }, options: FINE_OR_CHECK, good: 0, why: 'It comes from a contact you saved, asks for nothing, and matches what you expected.', signs: ['No link, no request for money, no pressure.', 'It matches something you were waiting for.'] },
+      { ask: 'An email lands in your inbox.', item: { kind: 'Email', text: 'Your account will be closed in 24 hours. Confirm your password now using the link below to keep access.' }, options: FINE_OR_CHECK, good: 1, why: 'Real companies do not ask for your password by email, and the deadline is there to rush you.', signs: ['A deadline designed to make you act fast.', 'A link asking for your password.', 'Open the company’s website yourself instead of using the link.'] },
+      { ask: 'A photo is going round your neighbourhood group.', item: { kind: 'Photo with a caption', text: '“Look what happened in our street last night!” No name, no source, shared by someone you do not know.' }, options: FINE_OR_CHECK, good: 1, why: 'Pictures can be generated or taken from somewhere else. Check before you pass it on.', signs: ['Who posted it first, and do you know them?', 'Is any trusted source reporting the same thing?', 'Look closely at hands, text on signs and odd details.'] },
+      { ask: 'You are expecting a parcel this week.', item: { kind: 'Text message', text: 'Your parcel will arrive tomorrow between 9 and 12. Tracking number ends 4471.' }, options: FINE_OR_CHECK, good: 0, why: 'It asks for nothing and fits what you ordered. If it had asked for a payment or sent a link to “reschedule”, that would be different.', signs: ['No payment request and no link.', 'It matches an order you really made.'] },
+      { ask: 'You asked a chatbot how much of a medicine to take.', item: { kind: 'AI answer', text: 'It replies instantly with an exact dose and sounds completely certain.' }, options: FINE_OR_CHECK, good: 1, why: 'AI can be wrong and still sound sure. For health, money and legal matters, confirm with the leaflet or a professional.', signs: ['Sounding confident is not the same as being right.', 'Check the package leaflet or ask a pharmacist.'] },
+    ],
+  },
+  6: { kind: 'final', title: 'Your final challenge' },
 };
 
-export const TASK_3 = [
-  { s: 'You want help with dinner tonight. Which one would you send?', a: 'Give me a recipe', b: 'Give me a 30-minute vegetarian dinner for two using rice, eggs and spinach', good: 1, why: 'Prompt B gives time, diet, people and ingredients, so the AI has no need to guess.' },
-  { s: 'You need to email your landlord about a broken heater.', a: 'Write a polite, short email to my landlord: the heater has been broken for 3 days and I need a repair date', b: 'Write an email about a heater', good: 0, why: 'Prompt A names the reader, the tone, the facts and what you want to happen.' },
-  { s: 'Your child asks why the sky is blue.', a: 'Explain why the sky is blue', b: 'Explain why the sky is blue to a 6-year-old in three sentences', good: 1, why: 'Prompt B sets the audience and the length. Same question, a far more useful answer.' },
-];
+// ---- "Teach a tiny model" data ----
+export const TEACH = {
+  train: ['You won a free prize! Click now', 'Are we still on for lunch tomorrow?', 'Claim your free gift card today', 'Your parcel arrives tomorrow morning', 'Urgent: click to win money now', 'Can you send me the meeting notes?'],
+  test: ['Free money! Click here', 'Lunch meeting tomorrow?', 'Your account is locked, verify password'],
+};
 
 /** "Make it yours" choices. The world picks the learner's examples and first challenge. */
 export const WORLDS = {
-  office: { label: 'I work in an office', about: 'emails, meetings and reports', base: 'Summarise a long email thread', parts: ['for my manager who has two minutes', 'covering decisions, open questions and deadlines', 'as three bullet points', 'in a neutral, professional tone'] },
-  business: { label: 'I run a small business', about: 'customers, pricing and social posts', base: 'Write a reply to a customer complaint', parts: ['for a regular customer who got a late delivery', 'offering a refund of the delivery fee', 'as a short email with a clear subject line', 'warm and apologetic, not defensive'] },
-  student: { label: 'I am studying', about: 'studying, essays and revision', base: 'Make quiz questions from my notes', parts: ['for a first-year biology student', 'about how cells make energy', 'as ten questions with answers at the end', 'clear and encouraging'] },
-  parent: { label: 'I look after a family', about: 'meals, school and family plans', base: 'Plan a week of dinners', parts: ['for two adults and two picky children', 'each under 30 minutes and on a small budget', 'as a table with a shopping list', 'simple and practical'] },
-  retired: { label: 'I am retired', about: 'hobbies, travel and staying in touch', base: 'Plan a three-day trip', parts: ['for two people in their seventies', 'by train, with little walking and one museum a day', 'as a day-by-day plan', 'relaxed and friendly'] },
-  seeking: { label: 'I am looking for work', about: 'CVs, cover letters and interviews', base: 'Rewrite my CV summary', parts: ['for a customer service role at a bank', 'highlighting five years in retail and two languages', 'as four short lines', 'confident but not boastful'] },
+  office: { label: 'I work in an office', about: 'emails, meetings and reports', base: 'Summarise a long email thread', parts: ['for my manager who has two minutes', 'covering decisions, open questions and deadlines', 'as three bullet points', 'in a neutral, professional tone'], final: 'a difficult email you need to write this week' },
+  business: { label: 'I run a small business', about: 'customers, pricing and social posts', base: 'Write a reply to a customer complaint', parts: ['for a regular customer who got a late delivery', 'offering a refund of the delivery fee', 'as a short email with a clear subject line', 'warm and apologetic, not defensive'], final: 'a post or offer for your customers' },
+  student: { label: 'I am studying', about: 'studying, essays and revision', base: 'Make quiz questions from my notes', parts: ['for a first-year biology student', 'about how cells make energy', 'as ten questions with answers at the end', 'clear and encouraging'], final: 'a topic you need to revise' },
+  parent: { label: 'I look after a family', about: 'meals, school and family plans', base: 'Plan a week of dinners', parts: ['for two adults and two picky children', 'each under 30 minutes and on a small budget', 'as a table with a shopping list', 'simple and practical'], final: 'something you need to organise for your family' },
+  retired: { label: 'I am retired', about: 'hobbies, travel and staying in touch', base: 'Plan a three-day trip', parts: ['for two people in their seventies', 'by train, with little walking and one museum a day', 'as a day-by-day plan', 'relaxed and friendly'], final: 'a trip, a hobby project or a letter you have been putting off' },
+  seeking: { label: 'I am looking for work', about: 'CVs, cover letters and interviews', base: 'Rewrite my CV summary', parts: ['for a customer service role at a bank', 'highlighting five years in retail and two languages', 'as four short lines', 'confident but not boastful'], final: 'a job you want to apply for' },
 } as const;
 export type WorldId = keyof typeof WORLDS;
 
@@ -64,9 +120,9 @@ export const TIPS = [
 ];
 
 export const GOALS = {
-  time: { label: 'Save time', focus: 'More practice in Module 4: AI in everyday life' },
-  safe: { label: 'Stay safe online', focus: 'More practice in Module 5: staying safe and spotting fakes' },
-  family: { label: 'Help my family', focus: 'Tips for using AI with children in every module' },
+  time: { label: 'Save time', focus: 'Extra attention on Module 4: AI in everyday life' },
+  safe: { label: 'Stay safe online', focus: 'Extra attention on Module 5: staying safe and spotting fakes' },
+  family: { label: 'Help my family', focus: 'Examples you can use at home' },
   career: { label: 'Grow my career', focus: 'A final challenge built around your work' },
 } as const;
 export type GoalId = keyof typeof GOALS;
@@ -86,6 +142,12 @@ export interface Me {
   sponsor: { name: string; logoUrl: string | null };
   done: string[];
   aiLeftToday: number;
+  /** Days in a row with some activity, counting today or yesterday. */
+  streak: number;
+  /** Date (YYYY-MM-DD) the last required step was finished, once the whole course is done. */
+  finishedOn: string | null;
+  /** Short reference printed on the certificate. */
+  certificateId: string;
 }
 
 export const MAX_PROMPT_CHARS = 600;

@@ -7,7 +7,6 @@ interface Stats {
   batches: { batch: string; codes: number; redeemed: number; created: string }[];
   daily: { d: string; n: number }[];
 }
-const STEP_NAMES: Record<string, string> = { 'm3.lesson': 'Watched the lesson', 'm3.task': 'Did the task', 'm3.playground': 'Used the playground' };
 const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : '0%');
 
 export function SponsorDash({ token }: { token: string }) {
@@ -24,8 +23,8 @@ export function SponsorDash({ token }: { token: string }) {
   if (error) return <div class="page narrow"><div class="top"><Brand /></div><div class="card"><h1 style={{ fontSize: '22px' }}>Dashboard not available</h1><p class="muted">{error}</p></div></div>;
   if (!s) return <div class="page" aria-busy="true" />;
 
-  // The journey: each stage as a share of the codes that were used.
-  const funnel = [{ label: 'Codes used', n: s.redeemed }, ...s.steps.map((x) => ({ label: STEP_NAMES[x.item] ?? x.item, n: x.learners })), { label: 'Finished all three', n: s.completed }];
+  // The journey: learners who finished each module, as a share of the codes that were used.
+  const funnel = [{ label: 'Codes used', n: s.redeemed }, ...s.steps.map((x) => ({ label: x.item, n: x.learners })), { label: 'Finished the whole course', n: s.completed }];
   const top = Math.max(1, s.redeemed, ...funnel.map((f) => f.n));
 
   // Last 30 days, one bar per day, including days with nothing.
@@ -49,7 +48,7 @@ export function SponsorDash({ token }: { token: string }) {
       <div class="tiles">
         <div class="tile"><span>Codes issued</span><b>{s.codes}</b></div>
         <div class="tile"><span>Codes used</span><b>{s.redeemed}</b><small>{pct(s.redeemed, s.codes)} of issued</small></div>
-        <div class="tile"><span>Finished Module 3</span><b>{s.completed}</b><small>{pct(s.completed, s.redeemed)} of those who started</small></div>
+        <div class="tile"><span>Finished the course</span><b>{s.completed}</b><small>{pct(s.completed, s.redeemed)} of those who started</small></div>
         <div class="tile"><span>Codes still unused</span><b>{s.codes - s.redeemed}</b></div>
       </div>
 

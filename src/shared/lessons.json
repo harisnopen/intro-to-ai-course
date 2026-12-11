@@ -1,0 +1,101 @@
+{
+  "hello": "Hi, I'm Mira. I'm an AI, and I'll be your guide. Enter your code and I'll show you around.",
+  "modules": {
+    "1": {
+      "title": "What AI actually is",
+      "lines": [
+        "Welcome. I'm Mira, and yes, I'm an AI. Let's find out what that really means.",
+        "AI is software that learns patterns from lots of examples, instead of following rules someone wrote by hand.",
+        "A calculator follows fixed rules. It is clever, but it is not AI.",
+        "A spam filter is different. Nobody listed every junk email. It learned what junk looks like from millions of examples.",
+        "You already use AI every day. Map routes that avoid traffic, film suggestions, your phone unlocking when it sees your face.",
+        "Newer AI, like me, can also write, talk and make pictures. That kind is called generative AI.",
+        "AI is not magic, and it is not a person. It finds patterns, and it can be wrong.",
+        "Let's test your eye. I'll show you some everyday things, and you tell me. AI, or not?"
+      ],
+      "ideas": ["AI learns from examples", "You already use it daily", "It can be wrong"],
+      "suggested": ["Is AI the same as a robot?", "Are you a real person?", "What does generative AI mean?"],
+      "summary": "Lesson: AI is software that learns patterns from many examples rather than following hand-written rules. A calculator is not AI; a spam filter, map traffic prediction, recommendations and face unlock are. Generative AI can write, talk and make pictures. AI is not a person and can be wrong."
+    },
+    "2": {
+      "title": "How machines learn",
+      "lines": [
+        "Last time you saw what AI is. Now, how does it actually learn?",
+        "Think about how a child learns what a dog is. Nobody gives them a definition. They just see lots of dogs.",
+        "AI learns the same way. We show it many examples, each with the right answer attached.",
+        "It looks for patterns that separate one answer from another, and adjusts itself a little with every example.",
+        "This is called training. More good examples usually mean better guesses.",
+        "But here is the catch. If the examples are wrong, or one-sided, the AI learns those mistakes too.",
+        "And it only knows what it was shown. Ask about something new, and it may guess badly, yet sound sure.",
+        "Your turn to be the teacher. You'll train a tiny spam detector and see what it picks up."
+      ],
+      "ideas": ["Examples in, patterns out", "Bad examples, bad AI", "It only knows what it saw"],
+      "suggested": ["What is training data?", "Why does AI make mistakes?", "Can AI learn on its own?"],
+      "summary": "Lesson: AI learns by training on many labelled examples and adjusting itself to find patterns. More good examples give better results. Wrong or one-sided examples teach it mistakes and bias. It only knows what it was shown and can sound confident when guessing."
+    },
+    "3": {
+      "title": "Talking to AI: your first real prompt",
+      "lines": [
+        "Hi, I'm Mira. Today you'll ask an AI for something yourself.",
+        "What you type or say to an AI is called a prompt. It is simply your request.",
+        "Watch this. If I ask, write a message, the AI has to guess almost everything.",
+        "Now I ask, write a friendly message inviting my neighbours to a street party on Saturday.",
+        "Same AI, two requests. The second one tells it who, what and when.",
+        "That is the whole trick. Detail in, detail out.",
+        "And if the answer misses, nothing breaks. You just ask again with a little more detail.",
+        "Ready to try? Let's see if you can spot the stronger prompt."
+      ],
+      "ideas": ["A prompt is just your request", "Detail in, detail out", "You can always ask again"],
+      "suggested": ["What exactly is a prompt?", "Does the AI understand me like a person does?", "What if my prompt is bad?"],
+      "summary": "Lesson: a prompt is the request a person gives an AI. Vague prompts get vague answers. Adding who it is for, useful details, the format wanted and the tone gets better answers. It is normal to ask again with more detail."
+    },
+    "4": {
+      "title": "AI in everyday life",
+      "lines": [
+        "You can write a good prompt now. So what is AI actually useful for, day to day?",
+        "Chat assistants are good with words. Drafting a message, summarising a long letter, explaining something in simple terms.",
+        "Translation tools turn a menu, a sign or a form into your language in seconds.",
+        "Voice assistants set timers, read messages aloud and answer quick questions while your hands are busy.",
+        "Image tools can make a picture from a description, or tidy up a photo.",
+        "Some AI works quietly in the background. Your bank spotting an unusual payment, your camera sharpening a photo.",
+        "A good rule. Let AI do the first draft and the boring parts. You make the decisions and check the result.",
+        "Let's practise choosing. I'll give you a situation, and you pick the tool that fits."
+      ],
+      "ideas": ["Different tools for different jobs", "AI drafts, you decide", "Always check the result"],
+      "suggested": ["Which AI tool should I start with?", "Can AI help me with official letters?", "Do I have to pay for these tools?"],
+      "summary": "Lesson: everyday AI tools include chat assistants for writing, summarising and explaining; translation tools; voice assistants; image tools; and background AI such as fraud detection. Let AI draft and do routine parts, while the person decides and checks the result."
+    },
+    "5": {
+      "title": "Staying safe and spotting fakes",
+      "lines": [
+        "AI is helpful, and it can also be misused. Let's make sure you stay in control.",
+        "First. AI can be wrong and still sound completely sure. Check anything important with a second source.",
+        "Second. Be careful what you share. Never paste passwords, bank details or other people's private information into an AI.",
+        "Third. AI can now copy voices and faces, and write convincing messages. Scammers use that.",
+        "The warning signs are old ones. Urgency. A request for money or codes. A demand for secrecy. A new number or address.",
+        "When you feel rushed, slow down. Hang up, and call back on a number you already know.",
+        "With photos and videos, ask where they came from, and look for a trusted source reporting the same thing.",
+        "Let's practise. For each message, tell me. Is it fine, or should you stop and check?"
+      ],
+      "ideas": ["Check what matters", "Keep private things private", "Urgency is a warning sign"],
+      "suggested": ["How can I tell if a voice is fake?", "Is it safe to type my address into an AI?", "What should I do if I think it's a scam?"],
+      "summary": "Lesson: AI can be confidently wrong, so check important things with a second source. Do not share passwords, bank details or other people's private information with AI tools. AI can clone voices and faces and write convincing scams; warning signs are urgency, requests for money or codes, secrecy and new contact details. Slow down and call back on a known number. Check the source of photos and videos."
+    },
+    "6": {
+      "title": "Your AI future",
+      "lines": [
+        "You made it to the last module. Look how far you've come.",
+        "You know what AI is, how it learns, how to ask it for things, where it helps and how to stay safe.",
+        "AI tools will keep changing. New names, new buttons. The habits you have learned will not.",
+        "Be clear about what you want. Give detail. Check what matters. Keep your private things private.",
+        "You don't need to be technical to use AI well. You need to be curious, and a little sceptical.",
+        "Start small. Pick one task this week. A letter, a plan, a question. And try it with an AI.",
+        "Come back to the playground whenever you like. It stays open for you.",
+        "One last challenge, and then your certificate. Show me a prompt for something you really need."
+      ],
+      "ideas": ["Habits outlast tools", "Curious and a little sceptical", "Start with one small task"],
+      "suggested": ["What should I try first?", "Will AI take my job?", "How do I keep learning?"],
+      "summary": "Lesson: a recap of the course. AI tools change but good habits stay: be clear, give detail, check what matters, protect private information. People do not need to be technical, only curious and a little sceptical. Start with one small real task. AI tends to change tasks within jobs rather than replace whole jobs outright."
+    }
+  }
+}

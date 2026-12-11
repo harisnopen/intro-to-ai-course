@@ -79,7 +79,7 @@ export function Admin() {
         <div class="tile"><span>Sponsors</span><b>{rows.length}</b></div>
         <div class="tile"><span>Codes issued</span><b>{totals.codes}</b></div>
         <div class="tile"><span>Codes used</span><b>{totals.redeemed}</b></div>
-        <div class="tile"><span>Finished Module 3</span><b>{totals.completed}</b></div>
+        <div class="tile"><span>Finished the course</span><b>{totals.completed}</b></div>
       </div>
 
       {error && <p class="error" role="alert">{error}</p>}

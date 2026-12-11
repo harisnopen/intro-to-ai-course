@@ -2,9 +2,9 @@
 // Registered before the learner sign-in check, because neither uses a learner's access code.
 import { Hono, type Context } from 'hono';
 import type { Env } from './index';
+import { MODULES, REQUIRED } from '../src/shared/course';
 
 type C = Context<{ Bindings: Env }>;
-const STEPS = ['m3.lesson', 'm3.task', 'm3.playground'];
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L: easy to read from a printed card
 const MAX_CODES_PER_REQUEST = 2000;
 
@@ -34,21 +34,28 @@ async function codesCsv(env: Env, sponsorId: string, batch?: string) {
   return new Response(lines.join('\n') + '\n', { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="codes-${sponsorId}${batch ? '-' + batch : ''}.csv"`, 'cache-control': 'no-store' } });
 }
 
+// Learners of one sponsor who have done every required step of the course.
+const FINISHED_SQL = `SELECT count(*) AS n FROM (SELECT p.learner_id FROM progress p JOIN learners l ON l.id = p.learner_id WHERE p.item IN (${REQUIRED.map(() => '?').join(',')}) AND l.sponsor_id = ? GROUP BY p.learner_id HAVING count(*) = ${REQUIRED.length})`;
+
 /** Numbers for one sponsor. Contains no learner names or anything else personal. */
 async function sponsorStats(env: Env, s: { id: string; name: string; logo_url: string | null }) {
   const since = Math.floor(Date.now() / 1000) - 30 * 86400;
   const [totals, steps, completed, batches, daily] = await Promise.all([
     env.DB.prepare('SELECT count(*) AS codes, sum(redeemed_at IS NOT NULL) AS redeemed FROM codes WHERE sponsor_id = ?').bind(s.id).first<{ codes: number; redeemed: number | null }>(),
-    env.DB.prepare('SELECT p.item, count(*) AS n FROM progress p JOIN learners l ON l.id = p.learner_id WHERE l.sponsor_id = ? GROUP BY p.item').bind(s.id).all<{ item: string; n: number }>(),
-    env.DB.prepare(`SELECT count(*) AS n FROM learners l WHERE l.sponsor_id = ? AND (SELECT count(*) FROM progress p WHERE p.learner_id = l.id AND p.item IN ('m3.lesson','m3.task','m3.playground')) = 3`).bind(s.id).first<{ n: number }>(),
+    // learners per module who finished every step of it
+    env.DB.prepare(`SELECT m, sum(c >= need) AS n FROM (
+        SELECT substr(p.item, 1, 2) AS m, count(*) AS c, CASE substr(p.item, 1, 2) ${MODULES.map((m) => `WHEN 'm${m.id}' THEN ${m.steps.length}`).join(' ')} ELSE 99 END AS need
+        FROM progress p JOIN learners l ON l.id = p.learner_id WHERE l.sponsor_id = ? AND p.item IN (${REQUIRED.map(() => '?').join(',')}) GROUP BY m, p.learner_id
+      ) GROUP BY m`).bind(s.id, ...REQUIRED).all<{ m: string; n: number }>(),
+    env.DB.prepare(FINISHED_SQL).bind(...REQUIRED, s.id).first<{ n: number }>(),
     env.DB.prepare('SELECT batch, count(*) AS codes, sum(redeemed_at IS NOT NULL) AS redeemed, min(created_at) AS created FROM codes WHERE sponsor_id = ? GROUP BY batch ORDER BY created DESC').bind(s.id).all<{ batch: string | null; codes: number; redeemed: number | null; created: number }>(),
     env.DB.prepare(`SELECT date(redeemed_at, 'unixepoch') AS d, count(*) AS n FROM codes WHERE sponsor_id = ? AND redeemed_at >= ? GROUP BY d ORDER BY d`).bind(s.id, since).all<{ d: string; n: number }>(),
   ]);
-  const byStep = Object.fromEntries(steps.results.map((r) => [r.item, r.n]));
+  const byModule = Object.fromEntries(steps.results.map((r) => [r.m, r.n]));
   return {
     name: s.name, logoUrl: s.logo_url,
     codes: totals?.codes ?? 0, redeemed: totals?.redeemed ?? 0, completed: completed?.n ?? 0,
-    steps: STEPS.map((item) => ({ item, learners: byStep[item] ?? 0 })),
+    steps: MODULES.map((m) => ({ item: `Module ${m.id}: ${m.title}`, learners: byModule[`m${m.id}`] ?? 0 })),
     batches: batches.results.map((b) => ({ batch: b.batch ?? '', codes: b.codes, redeemed: b.redeemed ?? 0, created: day(b.created) })),
     daily: daily.results,
   };
@@ -80,7 +87,7 @@ admin.get('/sponsors', async (c) => {
     `SELECT s.id, s.name, s.logo_url, s.dashboard_token,
        (SELECT count(*) FROM codes c WHERE c.sponsor_id = s.id) AS codes,
        (SELECT count(*) FROM codes c WHERE c.sponsor_id = s.id AND c.redeemed_at IS NOT NULL) AS redeemed,
-       (SELECT count(*) FROM learners l WHERE l.sponsor_id = s.id AND (SELECT count(*) FROM progress p WHERE p.learner_id = l.id AND p.item IN ('m3.lesson','m3.task','m3.playground')) = 3) AS completed
+       (SELECT count(*) FROM (SELECT p.learner_id FROM progress p JOIN learners l ON l.id = p.learner_id WHERE l.sponsor_id = s.id AND p.item IN (${REQUIRED.map((i) => `'${i}'`).join(',')}) GROUP BY p.learner_id HAVING count(*) = ${REQUIRED.length})) AS completed
      FROM sponsors s ORDER BY s.created_at DESC`,
   ).all<{ id: string; name: string; logo_url: string | null; dashboard_token: string; codes: number; redeemed: number; completed: number }>();
   return c.json({ sponsors: rows.results.map((r) => ({ id: r.id, name: r.name, logoUrl: r.logo_url, dashboardToken: r.dashboard_token, codes: r.codes, redeemed: r.redeemed, completed: r.completed })) });

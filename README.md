@@ -2,16 +2,21 @@
 
 A one-course learning platform: an introduction to AI for people with no technical background, guided by Mira, a 3D character. Companies buy access codes in bulk and gift them to their customers.
 
-This is the first working slice: the full learner flow for Module 3 (prompting).
+The full learner course is built: six modules, each with a lesson from Mira and a hands-on task, plus the prompt playground and a certificate.
 
-| Screen | Path | What works |
+| Screen | Path | What it does |
 |---|---|---|
 | Landing | `/` | Enter an access code; Mira says hello |
 | Make it yours | `/welcome` | Name, situation, goal and pace; these pick the learner's examples |
-| Home | `/home` | Next step, module list, sponsor credit |
-| Lesson | `/lesson` | Mira presents eight lines with captions; Ask Mira answers questions |
-| Task | `/task` | Three rounds of "which prompt is better?" |
+| Home | `/home` | Next step, the six modules, badges, streak, certificate progress |
+| Lesson | `/lesson/1` … `/lesson/6` | Mira presents eight lines with captions; Ask Mira answers typed or spoken questions |
+| Task | `/task/1` … `/task/6` | AI or not, teach a tiny model, pick the better prompt, pick the right tool, fine or stop and check, final challenge |
 | Playground | `/playground` | Build a prompt from ingredients or write your own; a real AI answers |
+| Certificate | `/certificate` | Co-branded certificate, printable or saved as PDF |
+| Admin | `/admin` | Sponsors, code batches, downloads |
+| Sponsor dashboard | `/sponsor/<private link>` | One sponsor's numbers |
+
+All lesson and task wording is draft copy. Mira's lines are in `src/shared/lessons.json`; tasks and module titles are in `src/shared/course.ts`.
 
 ## How it is built
 
@@ -78,7 +83,7 @@ npm run voice
 
 It asks for your ElevenLabs API key and a Voice ID, then records the lesson lines into `public/audio/` (with word timings for the captions), stores the key as a Worker secret, and redeploys. After that:
 
-- **Lessons** play the recorded files. They are paid for once and reused for every learner.
+- **Lessons** (all six modules, about fifty short lines) play the recorded files. They are paid for once and reused for every learner.
 - **Ask Mira answers** are spoken live through `/api/speak`, up to `VOICE_DAILY_CAP` per learner per day (15 by default). Past the cap, the browser's voice takes over.
 - **Mira's mouth** follows the loudness of the audio.
 
@@ -94,8 +99,8 @@ Change a lesson line in `src/shared/course.ts` and run `npm run voice` again: on
 
 ## Not built yet
 
-- Modules 1, 2, 4, 5 and 6 (listed as "Coming soon").
 - Selling codes online (checkout and invoices), and sponsor logins; sponsors use a private link for now.
-- Certificate, badges and streaks from the mockup.
-- Voice questions to Mira (speaking to her), other languages, and the extra guide characters.
+- Other languages, and the extra guide characters.
+- Images in the "fine, or stop and check?" task (it uses text, voice-message and email examples).
+- A public page to verify a certificate number.
 - Automated tests.

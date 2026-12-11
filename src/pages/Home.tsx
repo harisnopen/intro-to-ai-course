@@ -1,10 +1,13 @@
 import { api } from '../api';
 import { useState } from 'preact/hooks';
-import { Brand, CodeCard, LangSwitch, LegalLinks, Link, Sponsor } from '../components/ui';
+import { Brand, CodeCard, LegalLinks, Link, Sponsor } from '../components/ui';
 import { Badge, COURSE_LOOK, ReadyBadge } from '../components/Badge';
 import { COURSES, COURSE_IDS, MODULES, REQUIRED, WORLDS, courseItems, coursePath, dailyFor, lessonOf, moduleDone, nextItem, pathFor } from '../shared/course';
 import type { PageProps } from '../main';
-import { lang, locale, t } from '../i18n';
+import { lang, locale, setLang, t } from '../i18n';
+
+/** A small line icon for the menu. */
+const ico = (d: string) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={d} /></svg>;
 
 /**
  * A calendar file with a repeating reminder that fits the learner's chosen pace.
@@ -72,21 +75,25 @@ export function Home({ me }: PageProps) {
     <nav class="side" aria-label="Course"><div class="in">
       <Brand />
       <div class="links">
-        <Link to="/home" class="on">My course</Link>
-        <Link to="/talk">Talk to Mira</Link>
-        <Link to="/playground">Playground</Link>
-        <Link to="/daily">Daily challenge</Link>
-        <a href="#courses">Short courses</a>
-        <a href="#badges">Badges</a>
-        <Link to="/certificate">Certificate</Link>
+        <Link to="/home" class="on">{ico('M3.5 11.5L12 4l8.5 7.5M6 10v10h12V10')}My course</Link>
+        <Link to="/talk">{ico('M9 6a3 3 0 016 0v5a3 3 0 01-6 0zM5 11a7 7 0 0014 0M12 18v3')}Talk to Mira</Link>
+        <Link to="/playground">{ico('M5 4h14a2 2 0 012 2v8a2 2 0 01-2 2h-7l-5 4v-4H5a2 2 0 01-2-2V6a2 2 0 012-2zM8 8l2.5 2L8 12M13 12h3')}Playground</Link>
+        <Link to="/daily">{ico('M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2zM3 10h18M8 3v4M16 3v4')}Daily challenge</Link>
+        <a href="#courses">{ico('M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 21V5M9 7h6')}Short courses</a>
+        <a href="#badges">{ico('M12 3a6 6 0 100 12 6 6 0 000-12zM8.5 14l-1.5 7 5-3 5 3-1.5-7')}Badges</a>
+        <Link to="/certificate">{ico('M5 4h14v12H5zM8 8h8M8 11h5M9 16v4l3-2 3 2v-4')}Certificate</Link>
       </div>
       <div class="foot">
-        <div class="mine">
-          <Link to="/welcome" class="plain">Change my choices</Link>
-          <button class="plain" onClick={() => setPanel(panel === 'code' ? '' : 'code')} aria-expanded={panel === 'code'}>My access code</button>
-          <button class="plain" onClick={signOut}>Sign out on this device</button>
-          <button class="plain" onClick={() => setPanel(panel === 'delete' ? '' : 'delete')} aria-expanded={panel === 'delete'}>Delete my data</button>
-          <LangSwitch />
+        <div class="links small" role="group" aria-label={t('My account')}>
+          <span class="label">My account</span>
+          <Link to="/welcome">{ico('M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M19 17h1M16 5v4M10 10v4M17.5 15v4')}My choices</Link>
+          <button onClick={() => setPanel(panel === 'code' ? '' : 'code')} aria-expanded={panel === 'code'}>{ico('M14 10a4 4 0 10-3.5 3.97L8 16.5V19h2.5v-2H13v-2.5l1.03-1.03A4 4 0 0014 10zM15.5 8.5h.01')}My access code</button>
+          <button onClick={signOut}>{ico('M10 4H6a2 2 0 00-2 2v12a2 2 0 002 2h4M15 8l4 4-4 4M19 12H9')}Sign out</button>
+          <button class="danger" onClick={() => setPanel(panel === 'delete' ? '' : 'delete')} aria-expanded={panel === 'delete'}>{ico('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6')}Delete my data</button>
+        </div>
+        <div class="langs" role="group" aria-label={t('Language')} data-keep>
+          <button aria-pressed={lang === 'en'} lang="en" onClick={() => lang !== 'en' && setLang('en')}>English</button>
+          <button aria-pressed={lang === 'el'} lang="el" onClick={() => lang !== 'el' && setLang('el')}>Ελληνικά</button>
         </div>
         {panel === 'code' && <CodeCard code={me.code} compact />}
         {panel === 'delete' && (

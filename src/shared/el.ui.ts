@@ -489,4 +489,8 @@ export const UI: Record<string, string> = {
   "You have started several help conversations. Please try again in an hour.": "Ξεκίνησες αρκετές συνομιλίες βοήθειας. Δοκίμασε ξανά σε μία ώρα.",
   "The help assistant is busy today. Please try again tomorrow.": "Ο βοηθός έχει πολλή δουλειά σήμερα. Δοκίμασε ξανά αύριο.",
   "Skip to content": "Μετάβαση στο περιεχόμενο",
+  "My account": "Ο λογαριασμός μου",
+  "My choices": "Οι επιλογές μου",
+  "Sign out": "Αποσύνδεση",
+  "Language": "Γλώσσα",
 };

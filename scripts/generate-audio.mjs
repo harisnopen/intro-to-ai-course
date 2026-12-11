@@ -31,7 +31,12 @@ for (const [id, text] of jobs) {
     headers: { 'xi-api-key': key, 'content-type': 'application/json' },
     body: JSON.stringify({ text, model_id: model }),
   });
-  if (!res.ok) { console.error(`${id}: ElevenLabs answered ${res.status} ${await res.text()}`); process.exit(1); }
+  if (!res.ok) {
+    const body = await res.text();
+    console.error(`${id}: ElevenLabs answered ${res.status} ${body.slice(0, 400)}`);
+    if (body.includes('missing_permissions')) console.error('\nThe API key is not allowed to do Text to Speech. Edit the key in ElevenLabs and give Text to Speech "Access", or create an unrestricted key.');
+    process.exit(1);
+  }
   const data = await res.json();
   writeFileSync(`public/audio/${id}.mp3`, Buffer.from(data.audio_base64, 'base64'));
   // Word start times: the start of the first character after each space.

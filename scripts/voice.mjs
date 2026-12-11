@@ -26,13 +26,27 @@ const key = process.env.ELEVENLABS_API_KEY || await ask('Paste your ElevenLabs A
 const voice = process.env.ELEVENLABS_VOICE_ID || await ask('Paste the Voice ID, then press Enter: ');
 if (!key || !/^[A-Za-z0-9]{10,40}$/.test(voice)) { console.error('Both an API key and a Voice ID (letters and numbers) are needed.'); process.exit(1); }
 
-step('Checking the voice with ElevenLabs');
+console.log(`Key received: ${key.length} characters${key.startsWith('sk_') ? ', starts with sk_' : ', does NOT start with sk_ (ElevenLabs keys normally do)'}.`);
+
+step('Checking the key and voice with ElevenLabs');
 const check = await fetch(`https://api.elevenlabs.io/v1/voices/${voice}`, { headers: { 'xi-api-key': key } });
-if (!check.ok) {
-  console.error(`ElevenLabs answered ${check.status}. Check the key and the Voice ID, and that the voice is in your ElevenLabs library (My Voices).`);
-  process.exit(1);
+if (check.ok) {
+  console.log(`Voice found: ${(await check.json()).name ?? voice}`);
+} else {
+  const body = await check.json().catch(() => ({}));
+  const reason = body?.detail?.status ?? '', message = body?.detail?.message ?? '';
+  console.log(`ElevenLabs answered ${check.status}${reason ? ` (${reason})` : ''}${message ? `: ${message}` : ''}`);
+  if (reason === 'missing_permissions') {
+    // A restricted key may be allowed to speak but not to look up voices. The recording step is the real test.
+    console.log('This key cannot look up voices, which is fine if it is allowed to do Text to Speech. Carrying on.');
+  } else if (check.status === 401) {
+    console.error('\nElevenLabs did not accept the key. Create a new key in ElevenLabs (API Keys), copy it with the copy button,\nand run `npm run voice` again. Paste once, then press Enter.');
+    process.exit(1);
+  } else {
+    console.error('\nCheck the Voice ID, and that the voice is in your ElevenLabs library (My Voices).');
+    process.exit(1);
+  }
 }
-console.log(`Voice found: ${(await check.json()).name ?? voice}`);
 
 step('Recording the lesson lines');
 execFileSync('node', ['scripts/generate-audio.mjs'], { stdio: 'inherit', env: { ...process.env, ELEVENLABS_API_KEY: key, ELEVENLABS_VOICE_ID: voice } });

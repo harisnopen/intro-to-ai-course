@@ -1,8 +1,8 @@
 import { useState } from 'preact/hooks';
 import { api } from '../api';
 import { MiraHead } from '../components/Mira';
-import { Link, StepTop } from '../components/ui';
-import { MAX_PROMPT_CHARS, MODULES, TASKS, TEACH, WORLDS, type TaskDef } from '../shared/course';
+import { Back, Link, StepTop } from '../components/ui';
+import { MAX_PROMPT_CHARS, MODULES, PRIVACY_TASK, TASKS, TEACH, WORLDS, type TaskDef } from '../shared/course';
 import type { PageProps } from '../main';
 
 type P = PageProps & { module: number };
@@ -21,8 +21,8 @@ const MiraSays = ({ children }: { children: string }) => (
   </div>
 );
 
-function Finished({ module, title, text, again }: { module: number; title: string; text: string; again?: () => void }) {
-  const n = next(module);
+function Finished({ module, title, text, again, to }: { module: number; title: string; text: string; again?: () => void; to?: { to: string; label: string } }) {
+  const n = to ?? next(module);
   return (
     <div class="card" style={{ alignItems: 'center', textAlign: 'center', padding: '56px 32px' }}>
       <MiraHead size={96} />
@@ -37,7 +37,8 @@ function Finished({ module, title, text, again }: { module: number; title: strin
 }
 
 // ---- choose the right answer, round by round (modules 1, 3, 4, 5) ----
-function Choose({ me, setMe, module, task }: P & { task: Extract<TaskDef, { kind: 'choose' }> }) {
+/** `bonus` runs the same task outside the six modules, e.g. the privacy check. */
+function Choose({ me, setMe, module, task, bonus }: P & { task: Extract<TaskDef, { kind: 'choose' }>; bonus?: { item: string; label: string } }) {
   const [round, setRound] = useState(0);
   const [picked, setPicked] = useState(-1);
   const [score, setScore] = useState(0);
@@ -47,13 +48,15 @@ function Choose({ me, setMe, module, task }: P & { task: Extract<TaskDef, { kind
 
   function pick(i: number) { if (!answered) { setPicked(i); if (i === r.good) setScore(score + 1); } }
   function forward() {
-    if (round === total - 1) api.done(`m${module}.task`, score).then(setMe).catch(() => {});
+    if (round === total - 1) api.done(bonus?.item ?? `m${module}.task`, score).then(setMe).catch(() => {});
     setRound(round + 1); setPicked(-1);
   }
 
   return (
     <div class="page narrow">
-      <StepTop me={me} module={module} step="task" eyebrow={finished ? `Module ${module} · Task complete` : `Module ${module} · Round ${round + 1} of ${total}`} title={task.title} back={`/lesson/${module}`} />
+      {bonus
+        ? <div class="top"><Back to="/home" label="Back to my course" /><div class="titles"><span class="eyebrow">{bonus.label} · {finished ? 'Complete' : `Round ${round + 1} of ${total}`}</span><h1>{task.title}</h1></div></div>
+        : <StepTop me={me} module={module} step="task" eyebrow={finished ? `Module ${module} · Task complete` : `Module ${module} · Round ${round + 1} of ${total}`} title={task.title} back={`/lesson/${module}`} />}
       {!finished && <>
         <MiraSays>{r.ask}</MiraSays>
         {r.item && <div class="item-card"><small>{r.item.kind}</small>{r.item.text}</div>}
@@ -79,7 +82,7 @@ function Choose({ me, setMe, module, task }: P & { task: Extract<TaskDef, { kind
             </div>
           : <p class="muted" style={{ fontSize: '15px' }}>Tap your answer. You can't lose points here.</p>}
       </>}
-      {finished && <Finished module={module} title={score === total ? 'A perfect round' : "You've got the idea"} text={`You got ${score} of ${total} right. ${task.wrapUp}`} again={() => { setRound(0); setPicked(-1); setScore(0); }} />}
+      {finished && <Finished module={module} title={score === total ? 'A perfect round' : "You've got the idea"} text={`You got ${score} of ${total} right. ${task.wrapUp}`} again={() => { setRound(0); setPicked(-1); setScore(0); }} to={bonus ? { to: '/home', label: 'Back to my course' } : undefined} />}
     </div>
   );
 }
@@ -225,3 +228,6 @@ export function Task(p: P) {
   if (task.kind === 'final') return <Final key={p.module} {...p} task={task} />;
   return <Choose key={p.module} {...p} task={task} />;
 }
+
+/** Bonus activity: what is safe to paste into an AI. */
+export const PrivacyCheck = (p: PageProps) => <Choose {...p} module={5} task={PRIVACY_TASK} bonus={{ item: 'bonus.privacy', label: 'Bonus' }} />;

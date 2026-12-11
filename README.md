@@ -16,7 +16,29 @@ The full learner course is built: six modules, each with a lesson from Mira and 
 | Admin | `/admin` | Sponsors, code batches, downloads |
 | Sponsor dashboard | `/sponsor/<private link>` | One sponsor's numbers |
 
-All lesson and task wording is draft copy. Mira's lines are in `src/shared/lessons.json`; tasks and module titles are in `src/shared/course.ts`.
+Beyond the six modules, learners also get:
+
+- **Role-play with Mira** (`/roleplay`): she plays a landlord, an interviewer or an unhappy customer, and can step out of the role to give a tip.
+- **Daily challenge** (`/daily`): one small prompt task a day, which keeps the streak going.
+- **Something to keep** (`/keep`): a recipe card, a poem or a personal AI cheat sheet, printable with the sponsor's name on it.
+- **Privacy check** (`/privacy`): what is safe to paste into an AI.
+- **Certificate sharing**: a public page at `/verify/<certificate number>` and a LinkedIn share button, plus a two-question feedback survey.
+
+For companies:
+
+- **Page for companies** (`/companies`): what the course is, a live Mira demo, pricing, and a request form. Requests appear in the admin area.
+- **Welcome message**: set per sponsor in the admin area; Mira shows it and reads it aloud after code entry.
+- **Launch kit and impact report**: on each sponsor's dashboard, with a printable poster and a one-page report.
+
+Set the contact address and pricing line shown on `/companies`:
+
+```sh
+npm run set -- salesEmail hello@yourcompany.com
+npm run set -- priceNote "Your pricing sentence"
+npm run go-live
+```
+
+All lesson and task wording is draft copy. Mira's lines are in `src/shared/lessons.json`; tasks, role-plays, daily challenges and module titles are in `src/shared/course.ts`.
 
 ## How it is built
 
@@ -99,8 +121,8 @@ Change a lesson line in `src/shared/course.ts` and run `npm run voice` again: on
 
 ## Not built yet
 
-- Selling codes online (checkout and invoices), and sponsor logins; sponsors use a private link for now.
-- Other languages, and the extra guide characters.
-- Images in the "fine, or stop and check?" task (it uses text, voice-message and email examples).
-- A public page to verify a certificate number.
+- Sponsor logins by email link (needs an email-sending service and a domain); sponsors use a private link for now.
+- Greek and other languages.
+- The extra courses: AI at work, AI for parents, AI for small business.
+- Card payments. Companies ask for codes through the request form or by email.
 - Automated tests.

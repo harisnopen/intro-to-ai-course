@@ -139,7 +139,7 @@ export interface Prefs { world?: WorldId; goal?: GoalId; pace?: PaceId }
 export interface Me {
   name: string | null;
   prefs: Prefs;
-  sponsor: { name: string; logoUrl: string | null };
+  sponsor: { name: string; logoUrl: string | null; welcome: string | null };
   done: string[];
   aiLeftToday: number;
   /** Days in a row with some activity, counting today or yesterday. */
@@ -148,6 +148,57 @@ export interface Me {
   finishedOn: string | null;
   /** Short reference printed on the certificate. */
   certificateId: string;
+  /** Whether the end-of-course survey has been answered. */
+  feedbackGiven: boolean;
 }
 
 export const MAX_PROMPT_CHARS = 600;
+
+// ---- extras outside the six modules ----
+/** Progress ids that are not part of the certificate: bonus activities and daily challenges. */
+export const EXTRA_ITEM = /^(bonus\.(privacy|roleplay|keep)|daily\.\d{4}-\d{2}-\d{2})$/;
+
+export const PRIVACY_TASK: Extract<TaskDef, { kind: 'choose' }> = {
+  kind: 'choose', title: 'Safe to paste, or keep it out?', wrapUp: 'If it could unlock an account, identify someone, or embarrass a person, keep it out or remove the details first.',
+  rounds: [
+    { ask: 'You want ideas for tonight, so you paste this in.', item: { kind: 'A recipe', text: 'Your grandmother’s lentil soup recipe, to ask for a quicker version.' }, options: ['Safe to paste', 'Keep it out'], good: 0, why: 'Nothing private here. Recipes, general questions and your own drafts are fine.' },
+    { ask: 'You want help understanding your spending.', item: { kind: 'A bank statement', text: 'A full statement with your name, account number and every payment.' }, options: ['Safe to paste', 'Keep it out'], good: 1, why: 'Account numbers and a full payment history are exactly what a fraudster wants. Type the totals yourself instead.' },
+    { ask: 'You want a letter explained in plain words.', item: { kind: 'A medical letter', text: 'A hospital letter with your name, date of birth, patient number and diagnosis.' }, options: ['Safe to paste', 'Keep it out'], good: 1, why: 'Health details are very private. Remove your name and numbers first, or ask about the medical terms without the letter.' },
+    { ask: 'You are stuck on a tricky message.', item: { kind: 'A draft email', text: 'Your own draft asking a neighbour to keep the noise down, with no names in it.' }, options: ['Safe to paste', 'Keep it out'], good: 0, why: 'It is your own writing and names nobody. Asking for a kinder wording is a great use of AI.' },
+    { ask: 'A site keeps rejecting your login.', item: { kind: 'A password', text: 'You think about pasting your password to ask if it is strong enough.' }, options: ['Safe to paste', 'Keep it out'], good: 1, why: 'Never share a password with anyone or anything. Ask what makes a password strong instead.' },
+    { ask: 'You want advice about a colleague.', item: { kind: 'Someone else’s details', text: 'A message that includes a colleague’s full name, phone number and a private problem they told you about.' }, options: ['Safe to paste', 'Keep it out'], good: 1, why: 'It is not yours to share. Describe the situation without names or details that identify the person.' },
+  ],
+};
+
+export const ROLEPLAYS = {
+  landlord: { label: 'A landlord', you: 'a tenant', scene: 'Your heating has been broken for three days and you need a repair date.', opening: 'Hello, this is your landlord speaking. You wanted to talk about the flat?', persona: 'You are a busy but reasonable landlord. The tenant’s heating is broken. You are a little defensive at first, ask for details, and agree to a repair date if the tenant is clear and polite.' },
+  interviewer: { label: 'A job interviewer', you: 'the candidate', scene: 'You are interviewing for a customer service job at a bank.', opening: 'Thanks for coming in. To start, could you tell me a little about yourself?', persona: 'You are a friendly, professional interviewer hiring for a customer service role at a bank. Ask one question at a time about experience, handling difficult customers and motivation. Give brief, natural reactions.' },
+  customer: { label: 'An unhappy customer', you: 'the shop owner', scene: 'A customer’s order arrived a week late and they want to complain.', opening: 'I ordered a birthday present from your shop and it arrived a week late. I am really not happy.', persona: 'You are an annoyed customer whose order arrived a week late. You calm down if the shop owner apologises sincerely and offers something concrete, and you stay annoyed if they make excuses.' },
+} as const;
+export type RoleplayId = keyof typeof ROLEPLAYS;
+
+/** One small prompt task per day; the list repeats. */
+export const DAILY = [
+  'Ask for three ideas for a healthy lunch you can make in ten minutes.',
+  'Ask the AI to explain something you heard in the news this week, in simple words.',
+  'Ask for a polite way to say no to an invitation.',
+  'Ask for a five-minute stretch routine you can do at your desk.',
+  'Ask the AI to turn a to-do list in your head into an ordered plan for tomorrow.',
+  'Ask for three questions to ask at your next doctor’s appointment about staying healthy.',
+  'Ask for a short, friendly birthday message for someone you know.',
+  'Ask the AI to compare two things you are choosing between, as a small table.',
+  'Ask for a simple explanation of a word you have never fully understood.',
+  'Ask for a packing list for a weekend away.',
+  'Ask the AI to make a boring message you need to send sound warmer.',
+  'Ask for a three-step plan to learn something new this month.',
+  'Ask for ideas to save a little money on your weekly shopping.',
+  'Ask the AI to check a message you wrote for tone, without pasting anything private.',
+];
+export const dailyFor = (isoDate: string) => DAILY[Math.floor(Date.parse(isoDate + 'T00:00:00Z') / 86400000) % DAILY.length];
+
+export const KEEPSAKES = {
+  recipe: { label: 'A recipe card', ask: 'Which dish, and for how many people?', placeholder: 'A quick vegetable curry for four', build: (t: string) => `Write a recipe card for: ${t}. Give a title on the first line, then "Ingredients" as a short list, then "Steps" as numbered short steps, then one tip. Keep it under 160 words. Plain text only.` },
+  poem: { label: 'A short poem', ask: 'Who or what is it for?', placeholder: 'My sister Eleni, who loves the sea, for her birthday', build: (t: string) => `Write a warm poem of eight short lines for: ${t}. Give it a title on the first line. Plain text only.` },
+  sheet: { label: 'My AI cheat sheet', ask: 'What do you most want to use AI for?', placeholder: 'Writing emails at work and planning family meals', build: (t: string) => `Write a personal one-page AI cheat sheet for someone who wants to use AI for: ${t}. Give a title on the first line, then five short tips, each with one example prompt they could copy. Keep it under 170 words. Plain text only.` },
+} as const;
+export type KeepsakeId = keyof typeof KEEPSAKES;

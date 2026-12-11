@@ -1,17 +1,30 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Brand } from '../components/ui';
 
-interface Stats {
+export interface Stats {
   name: string; logoUrl: string | null; codes: number; redeemed: number; completed: number;
   steps: { item: string; learners: number }[];
   batches: { batch: string; codes: number; redeemed: number; created: string }[];
   daily: { d: string; n: number }[];
+  feedback: { answers: number; rating: number | null; recommend: number | null };
+  welcome: string | null;
 }
+/** Ready-made texts for handing out codes. */
+const kit = (sponsor: string) => {
+  const site = location.origin;
+  return [
+    { title: 'Email to your customers', text: `Subject: A gift from ${sponsor}: learn AI for free\n\nHello,\n\nAI is changing everyday life, and we would like you to feel at home with it. As a thank-you, ${sponsor} is giving you free access to Introduction to AI, a short beginner course with six lessons, hands-on practice and a certificate at the end. No experience is needed.\n\nYour personal access code: [CODE]\n\nStart here: ${site}\n\nEnter the code, and Mira, your AI guide, will take it from there. You can use the same code again on any device to continue where you stopped.\n\nWarm regards,\n${sponsor}` },
+    { title: 'Social media post', text: `We want our customers to feel confident with AI. That is why ${sponsor} is gifting free places on Introduction to AI: six short lessons, real practice, and a certificate. No experience needed. Ask us for your access code and start at ${site}` },
+    { title: 'Text message', text: `A gift from ${sponsor}: a free beginner course on AI. Your code: [CODE]. Start at ${site}` },
+  ];
+};
+
 const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : '0%');
 
 export function SponsorDash({ token }: { token: string }) {
   const [s, setS] = useState<Stats | null>(null);
   const [error, setError] = useState('');
+  const [copied, setCopied] = useState('');
   useEffect(() => {
     fetch(`/api/sponsor/${encodeURIComponent(token)}`).then(async (r) => {
       const data = await r.json().catch(() => ({}));
@@ -49,7 +62,7 @@ export function SponsorDash({ token }: { token: string }) {
         <div class="tile"><span>Codes issued</span><b>{s.codes}</b></div>
         <div class="tile"><span>Codes used</span><b>{s.redeemed}</b><small>{pct(s.redeemed, s.codes)} of issued</small></div>
         <div class="tile"><span>Finished the course</span><b>{s.completed}</b><small>{pct(s.completed, s.redeemed)} of those who started</small></div>
-        <div class="tile"><span>Codes still unused</span><b>{s.codes - s.redeemed}</b></div>
+        <div class="tile"><span>Learner rating</span><b>{s.feedback.rating ?? '–'}</b><small>{s.feedback.answers ? `out of 5 · ${s.feedback.recommend}% would recommend` : 'no answers yet'}</small></div>
       </div>
 
       <div class="row">
@@ -73,6 +86,29 @@ export function SponsorDash({ token }: { token: string }) {
           </div>
           <div class="row muted" style={{ justifyContent: 'space-between', fontSize: '13px', gap: '8px' }}><span>{days[0].d}</span><span>{total30} in total · busiest day {total30 ? peak : 0}</span><span>{days[29].d}</span></div>
         </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+          <h2 style={{ fontSize: '19px' }}>Impact report</h2>
+          <a class="btn" style={{ minHeight: '44px', padding: '0 16px' }} href={`/sponsor/${token}/report`}>Open the one-page report</a>
+        </div>
+        <p class="muted" style={{ fontSize: '15px' }}>A printable summary of these numbers for a CSR report or a board slide. {s.codes - s.redeemed} of your codes are still unused.</p>
+      </div>
+
+      <div class="card">
+        <div class="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+          <h2 style={{ fontSize: '19px' }}>Launch kit</h2>
+          <a class="btn ghost" style={{ minHeight: '44px', padding: '0 16px' }} href={`/sponsor/${token}/poster`}>Open the printable poster</a>
+        </div>
+        <p class="muted" style={{ fontSize: '15px' }}>Ready-made words for handing out your codes. Replace the code placeholder with each person's own code.</p>
+        {kit(s.name).map((k) => (
+          <div class="col" style={{ gap: '8px' }}>
+            <div class="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}><b>{k.title}</b>
+              <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px', fontSize: '14px' }} onClick={() => navigator.clipboard.writeText(k.text).then(() => setCopied(k.title), () => {})}>{copied === k.title ? 'Copied' : 'Copy'}</button></div>
+            <div class="kit">{k.text}</div>
+          </div>
+        ))}
       </div>
 
       <div class="card" style={{ padding: 0, overflow: 'hidden' }}>

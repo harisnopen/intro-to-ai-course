@@ -159,3 +159,11 @@ a.module { text-decoration: none; color: inherit; } a.module:hover { border-colo
   .cert { border: 0; min-height: 90vh; justify-content: center; }
   @page { size: A4 landscape; margin: 12mm; }
 }
+
+a.plain { color: var(--ink); text-decoration: none; padding: 12px 0; }
+a.card.extra { text-decoration: none; color: inherit; gap: 6px; padding: 20px 22px; } a.card.extra:hover { border-color: var(--accent); }
+.kit { background: var(--ground); border-radius: 14px; padding: 16px 18px; white-space: pre-wrap; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+.poster { background: #fff; border: 1px solid var(--line-strong); border-radius: 8px; padding: clamp(28px, 6vw, 72px); display: flex; flex-direction: column; gap: 28px; }
+.poster h1 { font-size: clamp(36px, 7vw, 72px); line-height: 1.05; letter-spacing: -0.02em; }
+.poster .url { font: 600 clamp(20px, 3.5vw, 34px) var(--display); color: var(--accent-ink); overflow-wrap: anywhere; }
+.poster .codebox { border: 3px dashed var(--line-strong); border-radius: 16px; padding: 24px; font-size: 20px; color: var(--muted); min-height: 96px; }

@@ -1,7 +1,8 @@
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { admin, sponsor } from './company';
-import { GOALS, MAX_PROMPT_CHARS, PACES, REQUIRED, WORLDS, lessonFor, type Me, type Prefs } from '../src/shared/course';
+import { EXTRA_ITEM, GOALS, MAX_PROMPT_CHARS, PACES, REQUIRED, ROLEPLAYS, WORLDS, lessonFor, type Me, type Prefs, type RoleplayId } from '../src/shared/course';
+import { open } from './public';
 
 export interface Env {
   DB: D1Database;
@@ -16,6 +17,9 @@ export interface Env {
   VOICE_DAILY_CAP?: string;
   /** Password for /admin. Set with `npx wrangler secret put ADMIN_TOKEN`; the admin area is off without it. */
   ADMIN_TOKEN?: string;
+  /** Shown on the page for companies. */
+  SALES_EMAIL?: string;
+  PRICE_NOTE?: string;
   /** Set to "1" in .dev.vars to get canned AI answers without a Cloudflare login. */
   MOCK_AI?: string;
 }
@@ -53,11 +57,12 @@ function streakOf(days: string[]) {
 async function loadMe(env: Env, l: Learner): Promise<Me> {
   // Seeing the course counts as activity for the streak.
   await env.DB.prepare('INSERT OR IGNORE INTO activity (learner_id, day) VALUES (?, ?)').bind(l.id, today()).run();
-  const [sponsor, done, usage, days] = await Promise.all([
-    env.DB.prepare('SELECT name, logo_url FROM sponsors WHERE id = ?').bind(l.sponsor_id).first<{ name: string; logo_url: string | null }>(),
+  const [sponsor, done, usage, days, feedback] = await Promise.all([
+    env.DB.prepare('SELECT name, logo_url, welcome FROM sponsors WHERE id = ?').bind(l.sponsor_id).first<{ name: string; logo_url: string | null; welcome: string | null }>(),
     env.DB.prepare('SELECT item, done_at FROM progress WHERE learner_id = ?').bind(l.id).all<{ item: string; done_at: number }>(),
     env.DB.prepare('SELECT count FROM ai_usage WHERE learner_id = ? AND day = ?').bind(l.id, today()).first<{ count: number }>(),
     env.DB.prepare('SELECT day FROM activity WHERE learner_id = ? ORDER BY day DESC LIMIT 400').bind(l.id).all<{ day: string }>(),
+    env.DB.prepare('SELECT 1 AS x FROM feedback WHERE learner_id = ?').bind(l.id).first<{ x: number }>(),
   ]);
   const items = done.results.map((r) => r.item);
   const finished = REQUIRED.every((i) => items.includes(i));
@@ -65,18 +70,20 @@ async function loadMe(env: Env, l: Learner): Promise<Me> {
   return {
     name: l.name,
     prefs: JSON.parse(l.prefs || '{}'),
-    sponsor: { name: sponsor?.name ?? '', logoUrl: sponsor?.logo_url ?? null },
+    sponsor: { name: sponsor?.name ?? '', logoUrl: sponsor?.logo_url ?? null, welcome: sponsor?.welcome ?? null },
     done: items,
     aiLeftToday: Math.max(0, Number(env.AI_DAILY_CAP) - (usage?.count ?? 0)),
     streak: streakOf(days.results.map((d) => d.day)),
     finishedOn: finished && lastDone ? new Date(lastDone * 1000).toISOString().slice(0, 10) : null,
     certificateId: l.id.replace(/-/g, '').slice(0, 10).toUpperCase(),
+    feedbackGiven: Boolean(feedback),
   };
 }
 
 // ---- the company side (its own sign-in, see company.ts) ----
 app.route('/api/admin', admin);
 app.route('/api/sponsor', sponsor);
+app.route('/api/open', open);   // public: certificate check and the companies' request form
 
 // ---- sign-in with an access code ----
 app.post('/api/redeem', async (c) => {
@@ -146,7 +153,7 @@ app.put('/api/me', async (c) => {
 app.post('/api/progress', async (c) => {
   const l = c.get('learner');
   const body = await c.req.json<{ item?: string; score?: number }>().catch(() => ({} as { item?: string; score?: number }));
-  if (!/^m[1-6]\.(lesson|task|playground)$/.test(body.item ?? '')) return c.json({ error: 'Unknown step.' }, 400);
+  if (!/^m[1-6]\.(lesson|task|playground)$/.test(body.item ?? '') && !EXTRA_ITEM.test(body.item ?? '')) return c.json({ error: 'Unknown step.' }, 400);
   const score = Number.isInteger(body.score) ? body.score! : null;
   await c.env.DB.prepare(
     'INSERT INTO progress (learner_id, item, score) VALUES (?, ?, ?) ON CONFLICT (learner_id, item) DO UPDATE SET score = MAX(COALESCE(score, 0), COALESCE(excluded.score, 0))',
@@ -179,10 +186,12 @@ async function spendAi(env: Env, learnerId: string) {
   return { allowed: (row?.count ?? 1) <= cap, left: Math.max(0, cap - (row?.count ?? 1)) };
 }
 
-async function runModel(env: Env, system: string, user: string, maxTokens: number): Promise<string> {
-  if (env.MOCK_AI === '1') return `(Practice answer, AI is switched off on this machine.) You asked: “${user.slice(0, 120)}”`;
+type Turn = { role: 'user' | 'assistant'; content: string };
+async function runModel(env: Env, system: string, user: string | Turn[], maxTokens: number): Promise<string> {
+  const turns: Turn[] = typeof user === 'string' ? [{ role: 'user', content: user }] : user;
+  if (env.MOCK_AI === '1') return `(Practice answer, AI is switched off on this machine.) You said: “${turns[turns.length - 1].content.slice(0, 120)}”`;
   const out = (await env.AI.run(env.AI_MODEL as keyof AiModels, {
-    messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+    messages: [{ role: 'system', content: system }, ...turns],
     max_tokens: maxTokens,
     temperature: 0.6,
   } as never)) as { response?: string; choices?: { message?: { content?: string } }[] };
@@ -212,6 +221,46 @@ function aiRoute(system: (module: number) => string, maxTokens: number) {
 
 app.post('/api/ask', aiRoute((module) => `${MIRA}\n\n${lessonFor(module).summary}`, 300));
 app.post('/api/playground', aiRoute(() => PLAYGROUND, 450));
+
+// ---- role-play: Mira plays a character, or steps out of it to coach ----
+const MAX_TURNS = 16, MAX_TURN_CHARS = 400;
+app.post('/api/roleplay', async (c) => {
+  const l = c.get('learner');
+  const body = await c.req.json<{ scenario?: string; messages?: Turn[]; coach?: boolean }>().catch(() => ({} as { scenario?: string; messages?: Turn[]; coach?: boolean }));
+  const scene = ROLEPLAYS[body.scenario as RoleplayId];
+  const turns = (Array.isArray(body.messages) ? body.messages : [])
+    .filter((m) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+    .slice(-MAX_TURNS).map((m) => ({ role: m.role, content: m.content.trim().slice(0, MAX_TURN_CHARS) }));
+  // In character, Mira replies to the learner's latest line; coaching needs at least one line from them.
+  const ready = body.coach ? turns.some((t) => t.role === 'user') : turns.length > 0 && turns[turns.length - 1].role === 'user';
+  if (!scene || !ready) return c.json({ error: 'Say something first.' }, 400);
+  const budget = await spendAi(c.env, l.id);
+  if (!budget.allowed) return c.json({ error: "You've used today's AI answers. They refill tomorrow.", aiLeftToday: 0 }, 429);
+  const system = body.coach
+    ? `You are Mira, a friendly coach in a beginners' course about AI. The learner is practising a conversation as ${scene.you}. Situation: ${scene.scene}
+Read the conversation and give the learner feedback on THEIR messages only: one thing they did well and one specific thing to try next, with an example sentence they could say. Under 80 words, warm and plain. Do not continue the role-play.`
+    : `This is a practice role-play inside a beginners' course. ${scene.persona}
+Situation: ${scene.scene} The learner plays ${scene.you}. Stay in character, speak naturally, and keep every reply under 60 words. Never ask for real personal details. If the learner writes something harmful or off-topic, gently bring the conversation back to the situation.`;
+  const convo: Turn[] = body.coach ? [{ role: 'user', content: turns.map((t) => `${t.role === 'user' ? 'Learner' : 'Other person'}: ${t.content}`).join('\n') }] : [{ role: 'assistant', content: scene.opening }, ...turns];
+  try {
+    return c.json({ answer: await runModel(c.env, system, convo, 220), aiLeftToday: budget.left });
+  } catch (e) {
+    console.error('AI call failed', e);
+    return c.json({ error: 'The AI did not answer. Try again in a moment.', aiLeftToday: budget.left }, 502);
+  }
+});
+
+// ---- end-of-course survey ----
+app.post('/api/feedback', async (c) => {
+  const l = c.get('learner');
+  const body = await c.req.json<{ rating?: number; recommend?: boolean; comment?: string }>().catch(() => ({} as { rating?: number; recommend?: boolean; comment?: string }));
+  const rating = Number(body.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5 || typeof body.recommend !== 'boolean') return c.json({ error: 'Please answer both questions.' }, 400);
+  const comment = String(body.comment ?? '').trim().slice(0, 500) || null;
+  await c.env.DB.prepare('INSERT INTO feedback (learner_id, rating, recommend, comment) VALUES (?, ?, ?, ?) ON CONFLICT (learner_id) DO UPDATE SET rating = excluded.rating, recommend = excluded.recommend, comment = excluded.comment')
+    .bind(l.id, rating, body.recommend ? 1 : 0, comment).run();
+  return c.json(await loadMe(c.env, l));
+});
 
 // ---- Mira's live voice: turns an answer into ElevenLabs speech ----
 const MAX_SPEAK_CHARS = 900;

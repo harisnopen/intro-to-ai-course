@@ -26,6 +26,9 @@
     "ELEVENLABS_VOICE_ID": "",
     "ELEVENLABS_MODEL": "eleven_flash_v2_5",
     // Spoken Ask Mira answers each learner may hear per day.
-    "VOICE_DAILY_CAP": "15"
+    "VOICE_DAILY_CAP": "15",
+    // The page for companies: where to write to, and a line about price. Leave empty to hide.
+    "SALES_EMAIL": "",
+    "PRICE_NOTE": ""
   }
 }

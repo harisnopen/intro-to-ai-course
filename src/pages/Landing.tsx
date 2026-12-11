@@ -1,6 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import { api } from '../api';
-import { Brand } from '../components/ui';
+import { Brand, Link } from '../components/ui';
 import { MiraStage, type MiraHandle } from '../components/Mira';
 import { speak, type Speaking } from '../components/speech';
 import { HELLO, type Me } from '../shared/course';
@@ -32,7 +32,7 @@ export function Landing({ onIn }: { onIn: (me: Me) => void }) {
     <div class="page">
       <div class="top" style={{ justifyContent: 'space-between' }}>
         <Brand />
-        <a href="#companies" style={{ color: 'var(--ink)', textDecoration: 'none', padding: '12px 0' }}>For companies</a>
+        <Link to="/companies" class="plain">For companies</Link>
       </div>
 
       <div class="row hero" style={{ alignItems: 'center', gap: '48px', padding: '24px 0' }}>
@@ -79,7 +79,7 @@ export function Landing({ onIn }: { onIn: (me: Me) => void }) {
           <h2 style={{ fontSize: '24px' }}>Gift AI skills to your customers</h2>
           <p style={{ color: '#333C52' }}>Buy access codes in bulk and hand them out as part of your CSR programme.</p>
         </div>
-        <span class="muted" style={{ fontSize: '14px' }}>[YOUR SALES CONTACT]</span>
+        <Link to="/companies" class="btn">See how it works</Link>
       </div>
     </div>
   );

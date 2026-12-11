@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Brand } from '../components/ui';
 
-interface SponsorRow { id: string; name: string; logoUrl: string | null; dashboardToken: string; codes: number; redeemed: number; completed: number }
+interface SponsorRow { id: string; name: string; logoUrl: string | null; dashboardToken: string; welcome: string | null; codes: number; redeemed: number; completed: number }
+interface Req { id: number; company: string; name: string; email: string; codes: number | null; message: string | null; created: string }
+interface Fb { answers: number; rating: number | null; recommend: number | null; comments: { rating: number; comment: string; sponsor: string; created: string }[] }
 
 const KEY = 'admin-token';
 const saved = () => { try { return sessionStorage.getItem(KEY) ?? ''; } catch { return ''; } };
@@ -33,10 +35,15 @@ export function Admin() {
   const [logo, setLogo] = useState('');
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [reqs, setReqs] = useState<Req[]>([]);
+  const [fb, setFb] = useState<Fb | null>(null);
+  const [edit, setEdit] = useState<{ id: string; name: string; logoUrl: string; welcome: string } | null>(null);
 
   async function load(t = token) {
     try {
       setRows((await call<{ sponsors: SponsorRow[] }>(t, 'GET', 'sponsors')).sponsors); setError('');
+      call<{ requests: Req[] }>(t, 'GET', 'requests').then((r) => setReqs(r.requests)).catch(() => {});
+      call<Fb>(t, 'GET', 'feedback').then(setFb).catch(() => {});
       try { sessionStorage.setItem(KEY, t); } catch { /* private mode */ }
     } catch (e) {
       setRows(null); setError((e as Error).message);
@@ -80,6 +87,7 @@ export function Admin() {
         <div class="tile"><span>Codes issued</span><b>{totals.codes}</b></div>
         <div class="tile"><span>Codes used</span><b>{totals.redeemed}</b></div>
         <div class="tile"><span>Finished the course</span><b>{totals.completed}</b></div>
+        <div class="tile"><span>Learner rating</span><b>{fb?.rating ?? '–'}</b><small>{fb?.answers ? `${fb.answers} answers · ${fb.recommend}% would recommend` : 'no answers yet'}</small></div>
       </div>
 
       {error && <p class="error" role="alert">{error}</p>}
@@ -116,6 +124,7 @@ export function Admin() {
                   </td>
                   <td>
                     <div class="row" style={{ gap: '8px' }}>
+                      <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => setEdit({ id: r.id, name: r.name, logoUrl: r.logoUrl ?? '', welcome: r.welcome ?? '' })}>Edit</button>
                       <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => act(() => download(token, `sponsors/${r.id}/codes.csv`, `codes-${r.id}.csv`))}>All codes</button>
                       <a class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} href={`/sponsor/${r.dashboardToken}`} target="_blank" rel="noopener">Open dashboard</a>
                       <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => navigator.clipboard.writeText(`${location.origin}/sponsor/${r.dashboardToken}`).then(() => setNote(`Dashboard link for ${r.name} copied.`), () => setError('Could not copy. Open the dashboard and copy its address.'))}>Copy link</button>
@@ -127,6 +136,37 @@ export function Admin() {
           </table>
         </div>
       </div>
+      {edit && (
+        <form class="card" onSubmit={(e) => { e.preventDefault(); act(async () => { await call(token, 'PUT', `sponsors/${edit.id}`, edit); setEdit(null); return 'Sponsor updated.'; }); }}>
+          <h2 style={{ fontSize: '19px' }}>Edit {edit.name}</h2>
+          <div class="row" style={{ gap: '12px' }}>
+            <div class="col" style={{ flex: '1 1 220px', gap: '6px' }}><label for="en" style={{ fontSize: '14px', fontWeight: 600 }}>Company name</label><input id="en" class="field" required maxLength={80} value={edit.name} onInput={(e) => setEdit({ ...edit, name: (e.target as HTMLInputElement).value })} /></div>
+            <div class="col" style={{ flex: '2 1 300px', gap: '6px' }}><label for="el" style={{ fontSize: '14px', fontWeight: 600 }}>Logo address (https)</label><input id="el" class="field" type="url" value={edit.logoUrl} onInput={(e) => setEdit({ ...edit, logoUrl: (e.target as HTMLInputElement).value })} /></div>
+          </div>
+          <div class="col" style={{ gap: '6px' }}><label for="ew" style={{ fontSize: '14px', fontWeight: 600 }}>Welcome message (optional, up to 300 characters). Mira shows it and reads it aloud right after a learner enters their code.</label>
+            <textarea id="ew" class="field" style={{ minHeight: '80px' }} maxLength={300} value={edit.welcome} placeholder="Welcome! We are delighted to give you this course. Enjoy getting to know AI." onInput={(e) => setEdit({ ...edit, welcome: (e.target as HTMLTextAreaElement).value })} /></div>
+          <div class="row" style={{ gap: '10px' }}><button class="btn" disabled={busy}>Save</button><button type="button" class="btn ghost" onClick={() => setEdit(null)}>Cancel</button></div>
+        </form>
+      )}
+
+      <div class="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <h2 style={{ fontSize: '19px', padding: '20px 24px 8px' }}>Requests from companies</h2>
+        <div class="scroll"><table class="grid">
+          <thead><tr><th>Date</th><th>Company</th><th>Contact</th><th class="num">Codes wanted</th><th>Message</th></tr></thead>
+          <tbody>
+            {reqs.length === 0 && <tr><td colSpan={5} class="muted">None yet. They come from the “Request codes” form on /companies.</td></tr>}
+            {reqs.map((q) => <tr><td>{q.created}</td><td><b>{q.company}</b></td><td>{q.name}<br /><a href={`mailto:${q.email}`}>{q.email}</a></td><td class="num">{q.codes ?? ''}</td><td style={{ maxWidth: '360px', overflowWrap: 'anywhere' }}>{q.message}</td></tr>)}
+          </tbody>
+        </table></div>
+      </div>
+
+      {fb && fb.comments.length > 0 && (
+        <div class="card">
+          <h2 style={{ fontSize: '19px' }}>What learners said</h2>
+          {fb.comments.map((cm) => <div class="kit"><b>{cm.rating}/5</b> · {cm.sponsor} · {cm.created}{'\n'}{cm.comment}</div>)}
+        </div>
+      )}
+
       <p class="muted" style={{ fontSize: '14px' }}>Each sponsor's dashboard link is private: anyone who has it can see that sponsor's numbers and codes, so send it only to the sponsor.</p>
     </div>
   );

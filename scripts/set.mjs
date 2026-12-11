@@ -1,0 +1,15 @@
+#!/usr/bin/env node
+// Saves a setting for your deployment, then run `npm run go-live` to apply it.
+//
+//   npm run set -- salesEmail hello@yourcompany.com
+//   npm run set -- priceNote "From 5 euros per code. Volume discounts from 500 codes."
+import { saveLocal } from './config.mjs';
+const KEYS = { salesEmail: 'the contact address on the page for companies', priceNote: 'the pricing line on the page for companies', voiceId: "Mira's ElevenLabs Voice ID" };
+const [key, ...rest] = process.argv.slice(2);
+const value = rest.join(' ').trim();
+if (!KEYS[key] || !value) {
+  console.error('Usage: npm run set -- <setting> <value>\n\nSettings:\n' + Object.entries(KEYS).map(([k, d]) => `  ${k}: ${d}`).join('\n'));
+  process.exit(1);
+}
+saveLocal({ [key]: value });
+console.log(`Saved ${key}. Run \`npm run go-live\` to put it on the site.`);

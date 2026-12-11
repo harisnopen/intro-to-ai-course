@@ -38,9 +38,10 @@ async function codesCsv(env: Env, sponsorId: string, batch?: string) {
 const FINISHED_SQL = `SELECT count(*) AS n FROM (SELECT p.learner_id FROM progress p JOIN learners l ON l.id = p.learner_id WHERE p.item IN (${REQUIRED.map(() => '?').join(',')}) AND l.sponsor_id = ? GROUP BY p.learner_id HAVING count(*) = ${REQUIRED.length})`;
 
 /** Numbers for one sponsor. Contains no learner names or anything else personal. */
-async function sponsorStats(env: Env, s: { id: string; name: string; logo_url: string | null }) {
+async function sponsorStats(env: Env, s: { id: string; name: string; logo_url: string | null; welcome?: string | null }) {
   const since = Math.floor(Date.now() / 1000) - 30 * 86400;
-  const [totals, steps, completed, batches, daily] = await Promise.all([
+  const [fb, totals, steps, completed, batches, daily] = await Promise.all([
+    env.DB.prepare('SELECT count(*) AS n, avg(f.rating) AS rating, avg(f.recommend) AS recommend FROM feedback f JOIN learners l ON l.id = f.learner_id WHERE l.sponsor_id = ?').bind(s.id).first<{ n: number; rating: number | null; recommend: number | null }>(),
     env.DB.prepare('SELECT count(*) AS codes, sum(redeemed_at IS NOT NULL) AS redeemed FROM codes WHERE sponsor_id = ?').bind(s.id).first<{ codes: number; redeemed: number | null }>(),
     // learners per module who finished every step of it
     env.DB.prepare(`SELECT m, sum(c >= need) AS n FROM (
@@ -58,12 +59,14 @@ async function sponsorStats(env: Env, s: { id: string; name: string; logo_url: s
     steps: MODULES.map((m) => ({ item: `Module ${m.id}: ${m.title}`, learners: byModule[`m${m.id}`] ?? 0 })),
     batches: batches.results.map((b) => ({ batch: b.batch ?? '', codes: b.codes, redeemed: b.redeemed ?? 0, created: day(b.created) })),
     daily: daily.results,
+    feedback: { answers: fb?.n ?? 0, rating: fb?.rating ? Math.round(fb.rating * 10) / 10 : null, recommend: fb?.n ? Math.round((fb.recommend ?? 0) * 100) : null },
+    welcome: s.welcome ?? null,
   };
 }
 
 // ---- the sponsor's own dashboard: the unguessable link is the key ----
 export const sponsor = new Hono<{ Bindings: Env }>();
-const findByToken = (c: C) => c.env.DB.prepare('SELECT id, name, logo_url FROM sponsors WHERE dashboard_token = ?').bind(c.req.param('token')).first<{ id: string; name: string; logo_url: string | null }>();
+const findByToken = (c: C) => c.env.DB.prepare('SELECT id, name, logo_url, welcome FROM sponsors WHERE dashboard_token = ?').bind(c.req.param('token')).first<{ id: string; name: string; logo_url: string | null; welcome: string | null }>();
 sponsor.get('/:token', async (c) => {
   const s = await findByToken(c);
   return s ? c.json(await sponsorStats(c.env, s)) : c.json({ error: 'This dashboard link is not valid.' }, 404);
@@ -84,13 +87,13 @@ admin.use('*', async (c, next) => {
 
 admin.get('/sponsors', async (c) => {
   const rows = await c.env.DB.prepare(
-    `SELECT s.id, s.name, s.logo_url, s.dashboard_token,
+    `SELECT s.id, s.name, s.logo_url, s.dashboard_token, s.welcome,
        (SELECT count(*) FROM codes c WHERE c.sponsor_id = s.id) AS codes,
        (SELECT count(*) FROM codes c WHERE c.sponsor_id = s.id AND c.redeemed_at IS NOT NULL) AS redeemed,
        (SELECT count(*) FROM (SELECT p.learner_id FROM progress p JOIN learners l ON l.id = p.learner_id WHERE l.sponsor_id = s.id AND p.item IN (${REQUIRED.map((i) => `'${i}'`).join(',')}) GROUP BY p.learner_id HAVING count(*) = ${REQUIRED.length})) AS completed
      FROM sponsors s ORDER BY s.created_at DESC`,
-  ).all<{ id: string; name: string; logo_url: string | null; dashboard_token: string; codes: number; redeemed: number; completed: number }>();
-  return c.json({ sponsors: rows.results.map((r) => ({ id: r.id, name: r.name, logoUrl: r.logo_url, dashboardToken: r.dashboard_token, codes: r.codes, redeemed: r.redeemed, completed: r.completed })) });
+  ).all<{ id: string; name: string; logo_url: string | null; dashboard_token: string; welcome: string | null; codes: number; redeemed: number; completed: number }>();
+  return c.json({ sponsors: rows.results.map((r) => ({ id: r.id, name: r.name, logoUrl: r.logo_url, dashboardToken: r.dashboard_token, welcome: r.welcome, codes: r.codes, redeemed: r.redeemed, completed: r.completed })) });
 });
 
 const cleanLogo = (v: unknown) => { const s = String(v ?? '').trim(); return /^https:\/\/\S{4,500}$/.test(s) ? s : null; };
@@ -106,10 +109,11 @@ admin.post('/sponsors', async (c) => {
 });
 
 admin.put('/sponsors/:id', async (c) => {
-  const body = await c.req.json<{ name?: string; logoUrl?: string }>().catch(() => ({} as { name?: string; logoUrl?: string }));
+  const body = await c.req.json<{ name?: string; logoUrl?: string; welcome?: string }>().catch(() => ({} as { name?: string; logoUrl?: string; welcome?: string }));
   const name = String(body.name ?? '').trim().slice(0, 80);
   if (!name) return c.json({ error: 'Give the sponsor a name.' }, 400);
-  const r = await c.env.DB.prepare('UPDATE sponsors SET name = ?, logo_url = ? WHERE id = ?').bind(name, cleanLogo(body.logoUrl), c.req.param('id')).run();
+  const welcome = String(body.welcome ?? '').trim().slice(0, 300) || null;   // short: Mira says it out loud
+  const r = await c.env.DB.prepare('UPDATE sponsors SET name = ?, logo_url = ?, welcome = ? WHERE id = ?').bind(name, cleanLogo(body.logoUrl), welcome, c.req.param('id')).run();
   return r.meta.changes ? c.json({ ok: true }) : c.json({ error: 'Sponsor not found.' }, 404);
 });
 
@@ -129,6 +133,19 @@ admin.post('/sponsors/:id/codes', async (c) => {
   }
   await c.env.DB.batch(statements);
   return c.json({ batch, count });
+});
+
+admin.get('/requests', async (c) => {
+  const rows = await c.env.DB.prepare('SELECT id, company, name, email, codes, message, created_at FROM requests ORDER BY created_at DESC LIMIT 200').all<{ id: number; company: string; name: string; email: string; codes: number | null; message: string | null; created_at: number }>();
+  return c.json({ requests: rows.results.map((r) => ({ ...r, created: day(r.created_at) })) });
+});
+
+admin.get('/feedback', async (c) => {
+  const [sum, comments] = await Promise.all([
+    c.env.DB.prepare('SELECT count(*) AS n, avg(rating) AS rating, avg(recommend) AS recommend FROM feedback').first<{ n: number; rating: number | null; recommend: number | null }>(),
+    c.env.DB.prepare(`SELECT f.rating, f.comment, f.created_at, s.name AS sponsor FROM feedback f JOIN learners l ON l.id = f.learner_id JOIN sponsors s ON s.id = l.sponsor_id WHERE f.comment IS NOT NULL ORDER BY f.created_at DESC LIMIT 50`).all<{ rating: number; comment: string; created_at: number; sponsor: string }>(),
+  ]);
+  return c.json({ answers: sum?.n ?? 0, rating: sum?.rating ? Math.round(sum.rating * 10) / 10 : null, recommend: sum?.n ? Math.round((sum.recommend ?? 0) * 100) : null, comments: comments.results.map((r) => ({ rating: r.rating, comment: r.comment, sponsor: r.sponsor, created: day(r.created_at) })) });
 });
 
 admin.get('/sponsors/:id/codes.csv', (c) => codesCsv(c.env, c.req.param('id'), c.req.query('batch') || undefined));

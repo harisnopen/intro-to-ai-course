@@ -1,4 +1,5 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { speak, type Speaking } from '../components/speech';
 import { api } from '../api';
 import { go } from '../router';
 import { MiraHead } from '../components/Mira';
@@ -26,6 +27,9 @@ export function Personalise({ me, setMe }: PageProps) {
   const [pace, setPace] = useState<PaceId>(me.prefs.pace ?? 'daily5');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const talking = useRef<Speaking>();
+  useEffect(() => () => talking.current?.stop(), []);
+  const welcome = me.sponsor.welcome;
 
   async function save() {
     setBusy(true); setError('');
@@ -67,6 +71,13 @@ export function Personalise({ me, setMe }: PageProps) {
               <h2 style={{ fontSize: '22px' }}>{name.trim() ? `Nice to meet you, ${name.trim()}.` : "Hi, I'm Mira."}</h2>
             </div>
           </div>
+          {welcome && (
+            <div style={{ background: 'var(--night-2)', borderRadius: '14px', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div class="muted" style={{ fontSize: '13px', fontWeight: 600 }}>A message from {me.sponsor.name}</div>
+              <div>“{welcome}”</div>
+              <button type="button" class="btn ghost" style={{ alignSelf: 'flex-start', minHeight: '44px', padding: '0 14px', fontSize: '14px' }} onClick={() => { talking.current?.stop(); talking.current = speak(welcome, { live: true }); }}>Hear Mira read it</button>
+            </div>
+          )}
           <div class="col" style={{ gap: '10px' }} aria-live="polite">
             {plan.map(([k, v]) => (
               <div style={{ background: 'var(--night-2)', borderRadius: '14px', padding: '14px 16px' }}>

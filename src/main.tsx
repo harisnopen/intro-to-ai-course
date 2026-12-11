@@ -8,11 +8,14 @@ import { Landing } from './pages/Landing';
 import { Personalise } from './pages/Personalise';
 import { Home } from './pages/Home';
 import { Lesson } from './pages/Lesson';
-import { Task } from './pages/Task';
+import { PrivacyCheck, Task } from './pages/Task';
 import { Playground } from './pages/Playground';
 import { Certificate } from './pages/Certificate';
 import { Admin } from './pages/Admin';
 import { SponsorDash } from './pages/SponsorDash';
+import { Report, Poster } from './pages/SponsorPrint';
+import { Companies, Verify } from './pages/Public';
+import { Daily, Keep, Roleplay } from './pages/Extras';
 
 export interface PageProps { me: Me; setMe: (me: Me) => void }
 
@@ -44,16 +47,23 @@ function App() {
     case 'task': return <Task {...p} module={module} />;
     case 'playground': return <Playground {...p} />;
     case 'certificate': return <Certificate {...p} />;
+    case 'roleplay': return <Roleplay {...p} />;
+    case 'daily': return <Daily {...p} />;
+    case 'keep': return <Keep {...p} />;
+    case 'privacy': return <PrivacyCheck {...p} />;
     default: return <Home {...p} />;
   }
 }
 
-// The company side has its own sign-in, so it sits outside the learner app.
+// Pages with their own sign-in, or none, sit outside the learner app.
 function Root() {
   const [path, setPath] = useState(location.pathname);
   useEffect(() => onRoute(setPath), []);
-  if (path === '/admin') return <Admin />;
-  if (path.startsWith('/sponsor/')) return <SponsorDash token={path.slice('/sponsor/'.length)} />;
+  const [, first, second, third] = path.split('/');
+  if (first === 'admin') return <Admin />;
+  if (first === 'companies') return <Companies />;
+  if (first === 'verify' && second) return <Verify id={second} />;
+  if (first === 'sponsor' && second) return third === 'report' ? <Report token={second} /> : third === 'poster' ? <Poster token={second} /> : <SponsorDash token={second} />;
   return <App />;
 }
 

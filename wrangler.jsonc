@@ -12,7 +12,7 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  // `npm run go-live` creates the database and writes its id here.
+  // `npm run go-live` creates the database and keeps its real id in .deploy.json (not in git).
   "d1_databases": [
     { "binding": "DB", "database_name": "intro-to-ai", "database_id": "SET_BY_GO_LIVE", "migrations_dir": "migrations" }
   ],
@@ -22,7 +22,7 @@
     "AI_MODEL": "@cf/zai-org/glm-4.7-flash",
     // AI answers each learner may request per day (playground + Ask Mira together).
     "AI_DAILY_CAP": "40",
-    // Mira's ElevenLabs voice. `npm run voice` fills in the voice id and stores the API key as a secret.
+    // Mira's ElevenLabs voice. `npm run voice` keeps the voice id in .deploy.json and stores the API key as a secret.
     "ELEVENLABS_VOICE_ID": "",
     "ELEVENLABS_MODEL": "eleven_flash_v2_5",
     // Spoken Ask Mira answers each learner may hear per day.

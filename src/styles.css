@@ -113,3 +113,23 @@ textarea.field { resize: vertical; min-height: 110px; line-height: 1.5; }
 .code-input { letter-spacing: 0.08em; font-weight: 500; font-size: 17px; text-transform: uppercase; }
 
 @media (max-width: 600px) { .stage { min-height: 460px; } .caption { font-size: 16px; } }
+
+/* company side */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px; }
+.tile span { font-size: 14px; color: var(--muted); } .tile b { font: 600 32px var(--display); font-variant-numeric: tabular-nums; } .tile small { font-size: 13px; color: var(--muted); }
+.scroll { overflow-x: auto; }
+table.grid { width: 100%; border-collapse: collapse; font-size: 15px; }
+table.grid th { text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); padding: 12px 24px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.grid td { padding: 14px 24px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.grid tr:last-child td { border-bottom: 0; }
+table.grid .num { text-align: right; font-variant-numeric: tabular-nums; }
+.hbar { display: grid; grid-template-columns: minmax(120px, 190px) 1fr minmax(90px, auto); gap: 12px; align-items: center; font-size: 15px; }
+.hbar .track { height: 14px; border-radius: 0 4px 4px 0; background: transparent; border-left: 1px solid var(--line-strong); }
+.hbar .track i { display: block; height: 100%; min-width: 2px; background: var(--accent); border-radius: 0 4px 4px 0; }
+.hbar:hover .track i { background: var(--accent-ink); }
+.hbar .v { font-weight: 600; font-variant-numeric: tabular-nums; } .hbar .v small { font-weight: 400; color: var(--muted); }
+.days { display: flex; align-items: flex-end; gap: 2px; height: 140px; border-bottom: 1px solid var(--line-strong); }
+.days span { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.days i { display: block; width: 100%; min-height: 1px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.days span:hover i { background: var(--accent-ink); }

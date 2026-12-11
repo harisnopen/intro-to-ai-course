@@ -28,8 +28,8 @@ Sign-in is the access code alone. Entering the same code on another device retur
 ```sh
 npm install
 npm run db:local                                   # create the local database
-npm run codes -- --sponsor "Demo Sponsor" --count 5   # prints where the codes were saved
-npm run dev:offline                                # http://localhost:8787, canned AI answers
+npm run codes -- --sponsor "Demo Sponsor" --count 5   # prints the codes
+npm run dev:offline                                # http://localhost:8787, canned AI answers; /admin password is local-admin
 ```
 
 `npm run dev` does the same with real Workers AI answers; it needs `npx wrangler login` first.
@@ -43,15 +43,28 @@ npx wrangler login     # opens your browser; approve access to your Cloudflare a
 npm run go-live
 ```
 
-`go-live` finds or creates the `intro-to-ai` database, writes its id into `wrangler.jsonc`, applies the schema, adds five demo codes the first time (saved to `codes-demo.csv`), builds the app and deploys it. Run it again after any change to redeploy.
+`go-live` finds or creates the `intro-to-ai` database, applies the schema, makes sure three test codes exist and prints them, builds the app and deploys it. Run it again after any change to redeploy.
 
-New codes for a sponsor:
+Values that belong to your deployment (the database id, Mira's voice id) are kept in `.deploy.json`, which git ignores, so `git pull` never clashes with them.
+
+## The company side
+
+Set a password for the admin area once:
 
 ```sh
-npm run codes -- --sponsor "Company name" --count 500 --logo https://… --remote
+npm run admin-password
 ```
 
-This writes a CSV of codes to hand to the sponsor. The logo URL is optional; without it the sponsor's name is shown.
+Then open `/admin` on your site. There you can:
+
+- add a sponsor (name and an optional `https` logo address),
+- create a batch of up to 2,000 codes at a time, which downloads as a CSV to hand over,
+- download all of a sponsor's codes, with the date each was used,
+- open or copy the sponsor's private dashboard link.
+
+Each sponsor's dashboard (`/sponsor/<private link>`) shows codes issued and used, how far learners get, daily use over 30 days, and their batches. It shows no names or other personal details. Anyone with the link can see it, so share it only with that sponsor.
+
+`npm run codes -- --sponsor "Company name" --count 500 --remote` still creates codes from the command line.
 
 ## Mira's voice
 
@@ -82,7 +95,7 @@ Change a lesson line in `src/shared/course.ts` and run `npm run voice` again: on
 ## Not built yet
 
 - Modules 1, 2, 4, 5 and 6 (listed as "Coming soon").
-- The company side: buying codes, sponsor dashboard, completion numbers. Codes are made with the script for now.
+- Selling codes online (checkout and invoices), and sponsor logins; sponsors use a private link for now.
 - Certificate, badges and streaks from the mockup.
 - Voice questions to Mira (speaking to her), other languages, and the extra guide characters.
 - Automated tests.

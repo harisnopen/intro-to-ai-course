@@ -3,3 +3,6 @@ dist
 .wrangler
 codes-*.csv
 *.log
+.deploy.json
+wrangler.deploy.jsonc
+public/audio

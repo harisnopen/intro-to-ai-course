@@ -1,0 +1,133 @@
+import { useEffect, useState } from 'preact/hooks';
+import { Brand } from '../components/ui';
+
+interface SponsorRow { id: string; name: string; logoUrl: string | null; dashboardToken: string; codes: number; redeemed: number; completed: number }
+
+const KEY = 'admin-token';
+const saved = () => { try { return sessionStorage.getItem(KEY) ?? ''; } catch { return ''; } };
+
+async function call<T>(token: string, method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api/admin/${path}`, {
+    method, headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw Object.assign(new Error(data.error ?? 'Something went wrong.'), { status: res.status });
+  return data as T;
+}
+
+async function download(token: string, path: string, name: string) {
+  const res = await fetch(`/api/admin/${path}`, { headers: { authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error('Could not download the codes.');
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+
+export function Admin() {
+  const [token, setToken] = useState(saved());
+  const [typed, setTyped] = useState('');
+  const [rows, setRows] = useState<SponsorRow[] | null>(null);
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const [name, setName] = useState('');
+  const [logo, setLogo] = useState('');
+  const [counts, setCounts] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+
+  async function load(t = token) {
+    try {
+      setRows((await call<{ sponsors: SponsorRow[] }>(t, 'GET', 'sponsors')).sponsors); setError('');
+      try { sessionStorage.setItem(KEY, t); } catch { /* private mode */ }
+    } catch (e) {
+      setRows(null); setError((e as Error).message);
+      if ((e as { status?: number }).status === 401) { setToken(''); try { sessionStorage.removeItem(KEY); } catch { /* ignore */ } }
+    }
+  }
+  useEffect(() => { if (token) load(); }, []);
+
+  async function act(fn: () => Promise<string | void>) {
+    setBusy(true); setError(''); setNote('');
+    try { const msg = await fn(); if (msg) setNote(msg); await load(); } catch (e) { setError((e as Error).message); }
+    setBusy(false);
+  }
+
+  if (!token || !rows) {
+    return (
+      <div class="page narrow">
+        <div class="top"><Brand /></div>
+        <form class="card" style={{ maxWidth: '460px' }} onSubmit={(e) => { e.preventDefault(); setToken(typed); load(typed); }}>
+          <h1 style={{ fontSize: '24px' }}>Admin</h1>
+          <label for="pw" style={{ fontWeight: 600, fontSize: '15px' }}>Admin password</label>
+          <input id="pw" class="field" type="password" autocomplete="current-password" value={typed} onInput={(e) => setTyped((e.target as HTMLInputElement).value)} required />
+          {error && <p class="error" role="alert">{error}</p>}
+          <button class="btn">Open the admin area</button>
+        </form>
+      </div>
+    );
+  }
+
+  const totals = rows.reduce((t, r) => ({ codes: t.codes + r.codes, redeemed: t.redeemed + r.redeemed, completed: t.completed + r.completed }), { codes: 0, redeemed: 0, completed: 0 });
+  return (
+    <div class="page">
+      <div class="top" style={{ justifyContent: 'space-between' }}>
+        <Brand />
+        <button class="btn ghost" style={{ minHeight: '44px' }} onClick={() => { try { sessionStorage.removeItem(KEY); } catch { /* ignore */ } setToken(''); setRows(null); }}>Lock</button>
+      </div>
+      <h1 style={{ fontSize: '30px' }}>Sponsors and codes</h1>
+
+      <div class="tiles">
+        <div class="tile"><span>Sponsors</span><b>{rows.length}</b></div>
+        <div class="tile"><span>Codes issued</span><b>{totals.codes}</b></div>
+        <div class="tile"><span>Codes used</span><b>{totals.redeemed}</b></div>
+        <div class="tile"><span>Finished Module 3</span><b>{totals.completed}</b></div>
+      </div>
+
+      {error && <p class="error" role="alert">{error}</p>}
+      {note && <p class="pill" role="status" style={{ alignSelf: 'flex-start' }}>{note}</p>}
+
+      <form class="card" onSubmit={(e) => { e.preventDefault(); act(async () => { await call(token, 'POST', 'sponsors', { name, logoUrl: logo }); setName(''); setLogo(''); return 'Sponsor added.'; }); }}>
+        <h2 style={{ fontSize: '19px' }}>Add a sponsor</h2>
+        <div class="row" style={{ gap: '12px', alignItems: 'flex-end' }}>
+          <div class="col" style={{ flex: '1 1 220px', gap: '6px' }}><label for="sn" style={{ fontSize: '14px', fontWeight: 600 }}>Company name</label>
+            <input id="sn" class="field" value={name} maxLength={80} required onInput={(e) => setName((e.target as HTMLInputElement).value)} /></div>
+          <div class="col" style={{ flex: '2 1 300px', gap: '6px' }}><label for="sl" style={{ fontSize: '14px', fontWeight: 600 }}>Logo address (optional, https)</label>
+            <input id="sl" class="field" type="url" value={logo} placeholder="https://…/logo.png" onInput={(e) => setLogo((e.target as HTMLInputElement).value)} /></div>
+          <button class="btn" disabled={busy}>Add sponsor</button>
+        </div>
+      </form>
+
+      <div class="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div class="scroll">
+          <table class="grid">
+            <thead><tr><th>Sponsor</th><th class="num">Codes</th><th class="num">Used</th><th class="num">Finished</th><th>New codes</th><th>Downloads and dashboard</th></tr></thead>
+            <tbody>
+              {rows.length === 0 && <tr><td colSpan={6} class="muted">No sponsors yet. Add one above.</td></tr>}
+              {rows.map((r) => (
+                <tr>
+                  <td><b>{r.name}</b></td>
+                  <td class="num">{r.codes}</td><td class="num">{r.redeemed}</td><td class="num">{r.completed}</td>
+                  <td>
+                    <form class="row" style={{ gap: '8px', flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); const n = Number(counts[r.id] ?? '100');
+                      act(async () => { const res = await call<{ batch: string; count: number }>(token, 'POST', `sponsors/${r.id}/codes`, { count: n }); await download(token, `sponsors/${r.id}/codes.csv?batch=${res.batch}`, `codes-${r.id}-${res.batch}.csv`); return `${res.count} codes created for ${r.name}. The file has been downloaded.`; }); }}>
+                      <label for={`n-${r.id}`} style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' }}>How many codes for {r.name}</label>
+                      <input id={`n-${r.id}`} class="field" style={{ width: '96px', minHeight: '44px' }} type="number" min={1} max={2000} value={counts[r.id] ?? '100'} onInput={(e) => setCounts({ ...counts, [r.id]: (e.target as HTMLInputElement).value })} />
+                      <button class="btn" style={{ minHeight: '44px', padding: '0 14px' }} disabled={busy}>Create</button>
+                    </form>
+                  </td>
+                  <td>
+                    <div class="row" style={{ gap: '8px' }}>
+                      <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => act(() => download(token, `sponsors/${r.id}/codes.csv`, `codes-${r.id}.csv`))}>All codes</button>
+                      <a class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} href={`/sponsor/${r.dashboardToken}`} target="_blank" rel="noopener">Open dashboard</a>
+                      <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => navigator.clipboard.writeText(`${location.origin}/sponsor/${r.dashboardToken}`).then(() => setNote(`Dashboard link for ${r.name} copied.`), () => setError('Could not copy. Open the dashboard and copy its address.'))}>Copy link</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="muted" style={{ fontSize: '14px' }}>Each sponsor's dashboard link is private: anyone who has it can see that sponsor's numbers and codes, so send it only to the sponsor.</p>
+    </div>
+  );
+}

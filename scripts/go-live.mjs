@@ -4,11 +4,11 @@
 //   npx wrangler login     (once)
 //   npm run go-live
 //
-// It finds or creates the intro-to-ai database, records its id in the wrangler config,
-// applies the schema, adds five demo codes the first time, builds the app and deploys it.
-// Safe to run again: it reuses the database and skips the demo codes.
+// It finds or creates the intro-to-ai database, remembers its id in .deploy.json,
+// applies the schema, makes sure three test codes exist and prints them, builds the app and deploys it.
+// Safe to run again: it reuses the database and the same test codes.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { saveLocal, writeDeployConfig } from './config.mjs';
 
 const DB = 'intro-to-ai';
 const run = (args, capture = false) =>
@@ -24,13 +24,12 @@ step('Checking your Cloudflare login');
 try { run(['whoami']); } catch { console.error('\nRun `npx wrangler login` first, then run this again.'); process.exit(1); }
 
 step('Finding the database');
-let db, isNew = false;
+let db;
 try {
   db = databases().find((d) => d.name === DB);
   if (!db) {
     console.log('None yet, creating it.');
     run(['d1', 'create', DB]);
-    isNew = true;
     db = databases().find((d) => d.name === DB);
   }
 } catch (e) {
@@ -42,23 +41,34 @@ const id = db?.uuid ?? db?.database_id;
 if (!id) { console.error('The database was not found after creating it. Check `npx wrangler d1 list`.'); process.exit(1); }
 console.log(`Using database ${DB} (${id})`);
 
-for (const file of ['wrangler.jsonc', 'wrangler.offline.jsonc']) {
-  const text = readFileSync(file, 'utf8');
-  writeFileSync(file, text.replace(/("database_id":\s*")[^"]*(")/, `$1${id}$2`));
-}
+saveLocal({ databaseId: id });
+const config = writeDeployConfig();   // wrangler.jsonc plus this deployment's own values
 
 step('Applying the database schema');
-run(['d1', 'migrations', 'apply', DB, '--remote']);
+run(['d1', 'migrations', 'apply', DB, '--remote', '-c', config]);
 
-if (isNew) {
-  step('Adding five demo codes');
-  execFileSync('node', ['scripts/make-codes.mjs', '--sponsor', 'Demo Sponsor', '--count', '5', '--remote', '--out', 'codes-demo.csv'], { stdio: 'inherit' });
+// Make sure there are always a few test codes, and show them, so you can sign in straight away.
+step('Checking your test codes');
+const sql = (command) => {
+  const out = run(['d1', 'execute', DB, '--remote', '--json', '-c', config, '--command', command], true);
+  return JSON.parse(out.slice(out.indexOf('[')))[0]?.results ?? [];
+};
+let testCodes = [];
+try {
+  testCodes = sql("SELECT code FROM codes WHERE sponsor_id = 'test' ORDER BY created_at LIMIT 5").map((r) => r.code);
+  if (testCodes.length === 0) {
+    execFileSync('node', ['scripts/make-codes.mjs', '--sponsor', 'Test', '--count', '3', '--remote', '--out', 'codes-test.csv'], { stdio: 'inherit' });
+    testCodes = sql("SELECT code FROM codes WHERE sponsor_id = 'test' ORDER BY created_at LIMIT 5").map((r) => r.code);
+  }
+} catch (e) {
+  console.log('Could not read or create test codes: ' + (e.message ?? e).split('\n')[0]);
 }
 
 step('Building the app');
 execFileSync('npm', ['run', 'build'], { stdio: 'inherit' });
 
 step('Deploying');
-run(['deploy']);
+run(['deploy', '-c', config]);
 
-console.log('\nDone. Open the workers.dev address printed above.' + (isNew ? ' Your demo codes are in codes-demo.csv.' : ''));
+console.log('\nDone. Open the workers.dev address printed above.');
+if (testCodes.length) console.log('\nTest codes you can sign in with (each keeps its own progress):\n  ' + testCodes.join('\n  '));

@@ -6,12 +6,12 @@
 // It asks for your ElevenLabs API key and the Voice ID, then
 //   1. records the lesson lines to public/audio/ (paid once, reused for every learner),
 //   2. stores the key as a secret on the Worker, for spoken Ask Mira answers,
-//   3. writes the Voice ID into the wrangler config,
+//   3. remembers the Voice ID in .deploy.json,
 //   4. rebuilds and redeploys the site.
 // The key is only held in memory while this runs; it is never written to a file.
 import readline from 'node:readline';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from "node:child_process";
+import { saveLocal, writeDeployConfig } from './config.mjs';
 
 function ask(question, { hidden = false } = {}) {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
@@ -51,13 +51,12 @@ if (check.ok) {
 step('Recording the lesson lines');
 execFileSync('node', ['scripts/generate-audio.mjs'], { stdio: 'inherit', env: { ...process.env, ELEVENLABS_API_KEY: key, ELEVENLABS_VOICE_ID: voice } });
 
-step('Saving the Voice ID in the project settings');
-for (const file of ['wrangler.jsonc', 'wrangler.offline.jsonc']) {
-  writeFileSync(file, readFileSync(file, 'utf8').replace(/("ELEVENLABS_VOICE_ID":\s*")[^"]*(")/, `$1${voice}$2`));
-}
+step('Saving the Voice ID for this deployment');
+saveLocal({ voiceId: voice });
+const config = writeDeployConfig();
 
 step('Storing the API key as a secret on the Worker');
-const put = spawnSync('npx', ['wrangler', 'secret', 'put', 'ELEVENLABS_API_KEY'], { input: key + '\n', stdio: ['pipe', 'inherit', 'inherit'], encoding: 'utf8' });
+const put = spawnSync('npx', ['wrangler', 'secret', 'put', 'ELEVENLABS_API_KEY', '-c', config], { input: key + '\n', stdio: ['pipe', 'inherit', 'inherit'], encoding: 'utf8' });
 if (put.status !== 0) { console.error('\nCould not store the secret. Run `npx wrangler login`, then `npm run voice` again.'); process.exit(1); }
 
 step('Rebuilding and redeploying');

@@ -1,0 +1,127 @@
+// The company side: an admin area for the course owner and a read-only dashboard for each sponsor.
+// Registered before the learner sign-in check, because neither uses a learner's access code.
+import { Hono, type Context } from 'hono';
+import type { Env } from './index';
+
+type C = Context<{ Bindings: Env }>;
+const STEPS = ['m3.lesson', 'm3.task', 'm3.playground'];
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L: easy to read from a printed card
+const MAX_CODES_PER_REQUEST = 2000;
+
+async function sha256(text: string) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+const token = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+export function makeCode() {
+  let out = '';
+  while (out.length < 12) {
+    for (const b of crypto.getRandomValues(new Uint8Array(24))) {
+      if (b < 248 && out.length < 12) out += ALPHABET[b % 31];   // 248 = 8 x 31, so every letter is equally likely
+    }
+  }
+  return `${out.slice(0, 4)}-${out.slice(4, 8)}-${out.slice(8)}`;
+}
+
+const csvCell = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const day = (unix: number | null) => (unix ? new Date(unix * 1000).toISOString().slice(0, 10) : '');
+async function codesCsv(env: Env, sponsorId: string, batch?: string) {
+  const rows = await env.DB.prepare(
+    `SELECT code, batch, created_at, redeemed_at FROM codes WHERE sponsor_id = ? ${batch ? 'AND batch = ?' : ''} ORDER BY created_at, code`,
+  ).bind(...(batch ? [sponsorId, batch] : [sponsorId])).all<{ code: string; batch: string | null; created_at: number; redeemed_at: number | null }>();
+  const lines = ['code,batch,created,used_on', ...rows.results.map((r) => [r.code, r.batch, day(r.created_at), day(r.redeemed_at)].map(csvCell).join(','))];
+  return new Response(lines.join('\n') + '\n', { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="codes-${sponsorId}${batch ? '-' + batch : ''}.csv"`, 'cache-control': 'no-store' } });
+}
+
+/** Numbers for one sponsor. Contains no learner names or anything else personal. */
+async function sponsorStats(env: Env, s: { id: string; name: string; logo_url: string | null }) {
+  const since = Math.floor(Date.now() / 1000) - 30 * 86400;
+  const [totals, steps, completed, batches, daily] = await Promise.all([
+    env.DB.prepare('SELECT count(*) AS codes, sum(redeemed_at IS NOT NULL) AS redeemed FROM codes WHERE sponsor_id = ?').bind(s.id).first<{ codes: number; redeemed: number | null }>(),
+    env.DB.prepare('SELECT p.item, count(*) AS n FROM progress p JOIN learners l ON l.id = p.learner_id WHERE l.sponsor_id = ? GROUP BY p.item').bind(s.id).all<{ item: string; n: number }>(),
+    env.DB.prepare(`SELECT count(*) AS n FROM learners l WHERE l.sponsor_id = ? AND (SELECT count(*) FROM progress p WHERE p.learner_id = l.id AND p.item IN ('m3.lesson','m3.task','m3.playground')) = 3`).bind(s.id).first<{ n: number }>(),
+    env.DB.prepare('SELECT batch, count(*) AS codes, sum(redeemed_at IS NOT NULL) AS redeemed, min(created_at) AS created FROM codes WHERE sponsor_id = ? GROUP BY batch ORDER BY created DESC').bind(s.id).all<{ batch: string | null; codes: number; redeemed: number | null; created: number }>(),
+    env.DB.prepare(`SELECT date(redeemed_at, 'unixepoch') AS d, count(*) AS n FROM codes WHERE sponsor_id = ? AND redeemed_at >= ? GROUP BY d ORDER BY d`).bind(s.id, since).all<{ d: string; n: number }>(),
+  ]);
+  const byStep = Object.fromEntries(steps.results.map((r) => [r.item, r.n]));
+  return {
+    name: s.name, logoUrl: s.logo_url,
+    codes: totals?.codes ?? 0, redeemed: totals?.redeemed ?? 0, completed: completed?.n ?? 0,
+    steps: STEPS.map((item) => ({ item, learners: byStep[item] ?? 0 })),
+    batches: batches.results.map((b) => ({ batch: b.batch ?? '', codes: b.codes, redeemed: b.redeemed ?? 0, created: day(b.created) })),
+    daily: daily.results,
+  };
+}
+
+// ---- the sponsor's own dashboard: the unguessable link is the key ----
+export const sponsor = new Hono<{ Bindings: Env }>();
+const findByToken = (c: C) => c.env.DB.prepare('SELECT id, name, logo_url FROM sponsors WHERE dashboard_token = ?').bind(c.req.param('token')).first<{ id: string; name: string; logo_url: string | null }>();
+sponsor.get('/:token', async (c) => {
+  const s = await findByToken(c);
+  return s ? c.json(await sponsorStats(c.env, s)) : c.json({ error: 'This dashboard link is not valid.' }, 404);
+});
+sponsor.get('/:token/codes.csv', async (c) => {
+  const s = await findByToken(c);
+  return s ? codesCsv(c.env, s.id) : c.json({ error: 'This dashboard link is not valid.' }, 404);
+});
+
+// ---- the owner's admin area: protected by the ADMIN_TOKEN secret ----
+export const admin = new Hono<{ Bindings: Env }>();
+admin.use('*', async (c, next) => {
+  if (!c.env.ADMIN_TOKEN) return c.json({ error: 'The admin area is switched off. Set a password with: npx wrangler secret put ADMIN_TOKEN' }, 503);
+  const given = (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  if (!given || (await sha256(given)) !== (await sha256(c.env.ADMIN_TOKEN))) return c.json({ error: 'Wrong admin password.' }, 401);
+  await next();
+});
+
+admin.get('/sponsors', async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT s.id, s.name, s.logo_url, s.dashboard_token,
+       (SELECT count(*) FROM codes c WHERE c.sponsor_id = s.id) AS codes,
+       (SELECT count(*) FROM codes c WHERE c.sponsor_id = s.id AND c.redeemed_at IS NOT NULL) AS redeemed,
+       (SELECT count(*) FROM learners l WHERE l.sponsor_id = s.id AND (SELECT count(*) FROM progress p WHERE p.learner_id = l.id AND p.item IN ('m3.lesson','m3.task','m3.playground')) = 3) AS completed
+     FROM sponsors s ORDER BY s.created_at DESC`,
+  ).all<{ id: string; name: string; logo_url: string | null; dashboard_token: string; codes: number; redeemed: number; completed: number }>();
+  return c.json({ sponsors: rows.results.map((r) => ({ id: r.id, name: r.name, logoUrl: r.logo_url, dashboardToken: r.dashboard_token, codes: r.codes, redeemed: r.redeemed, completed: r.completed })) });
+});
+
+const cleanLogo = (v: unknown) => { const s = String(v ?? '').trim(); return /^https:\/\/\S{4,500}$/.test(s) ? s : null; };
+
+admin.post('/sponsors', async (c) => {
+  const body = await c.req.json<{ name?: string; logoUrl?: string }>().catch(() => ({} as { name?: string; logoUrl?: string }));
+  const name = String(body.name ?? '').trim().slice(0, 80);
+  if (!name) return c.json({ error: 'Give the sponsor a name.' }, 400);
+  let id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sponsor';
+  if (await c.env.DB.prepare('SELECT 1 FROM sponsors WHERE id = ?').bind(id).first()) id += '-' + token().slice(0, 4);
+  await c.env.DB.prepare('INSERT INTO sponsors (id, name, logo_url, dashboard_token) VALUES (?, ?, ?, ?)').bind(id, name, cleanLogo(body.logoUrl), token()).run();
+  return c.json({ id });
+});
+
+admin.put('/sponsors/:id', async (c) => {
+  const body = await c.req.json<{ name?: string; logoUrl?: string }>().catch(() => ({} as { name?: string; logoUrl?: string }));
+  const name = String(body.name ?? '').trim().slice(0, 80);
+  if (!name) return c.json({ error: 'Give the sponsor a name.' }, 400);
+  const r = await c.env.DB.prepare('UPDATE sponsors SET name = ?, logo_url = ? WHERE id = ?').bind(name, cleanLogo(body.logoUrl), c.req.param('id')).run();
+  return r.meta.changes ? c.json({ ok: true }) : c.json({ error: 'Sponsor not found.' }, 404);
+});
+
+admin.post('/sponsors/:id/codes', async (c) => {
+  const id = c.req.param('id');
+  const body = await c.req.json<{ count?: number }>().catch(() => ({} as { count?: number }));
+  const count = Number(body.count);
+  if (!Number.isInteger(count) || count < 1 || count > MAX_CODES_PER_REQUEST) return c.json({ error: `Choose between 1 and ${MAX_CODES_PER_REQUEST} codes at a time.` }, 400);
+  if (!(await c.env.DB.prepare('SELECT 1 FROM sponsors WHERE id = ?').bind(id).first())) return c.json({ error: 'Sponsor not found.' }, 404);
+  const batch = `${new Date().toISOString().slice(0, 10)}-${token().slice(0, 4)}`;
+  const codes = new Set<string>();
+  while (codes.size < count) codes.add(makeCode());
+  const list = [...codes], statements = [];
+  for (let i = 0; i < list.length; i += 30) {   // 30 rows x 3 values stays under D1's limit of 100 values per statement
+    const chunk = list.slice(i, i + 30);
+    statements.push(c.env.DB.prepare(`INSERT INTO codes (code, sponsor_id, batch) VALUES ${chunk.map(() => '(?, ?, ?)').join(', ')}`).bind(...chunk.flatMap((code) => [code, id, batch])));
+  }
+  await c.env.DB.batch(statements);
+  return c.json({ batch, count });
+});
+
+admin.get('/sponsors/:id/codes.csv', (c) => codesCsv(c.env, c.req.param('id'), c.req.query('batch') || undefined));

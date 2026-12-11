@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
+import { admin, sponsor } from './company';
 import { GOALS, LESSON_3, MAX_PROMPT_CHARS, PACES, WORLDS, type Me, type Prefs } from '../src/shared/course';
 
 export interface Env {
@@ -13,6 +14,8 @@ export interface Env {
   ELEVENLABS_VOICE_ID?: string;
   ELEVENLABS_MODEL?: string;
   VOICE_DAILY_CAP?: string;
+  /** Password for /admin. Set with `npx wrangler secret put ADMIN_TOKEN`; the admin area is off without it. */
+  ADMIN_TOKEN?: string;
   /** Set to "1" in .dev.vars to get canned AI answers without a Cloudflare login. */
   MOCK_AI?: string;
 }
@@ -51,6 +54,10 @@ async function loadMe(env: Env, l: Learner): Promise<Me> {
     aiLeftToday: Math.max(0, Number(env.AI_DAILY_CAP) - (usage?.count ?? 0)),
   };
 }
+
+// ---- the company side (its own sign-in, see company.ts) ----
+app.route('/api/admin', admin);
+app.route('/api/sponsor', sponsor);
 
 // ---- sign-in with an access code ----
 app.post('/api/redeem', async (c) => {

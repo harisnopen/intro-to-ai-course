@@ -10,6 +10,8 @@ import { Home } from './pages/Home';
 import { Lesson } from './pages/Lesson';
 import { Task } from './pages/Task';
 import { Playground } from './pages/Playground';
+import { Admin } from './pages/Admin';
+import { SponsorDash } from './pages/SponsorDash';
 
 export interface PageProps { me: Me; setMe: (me: Me) => void }
 
@@ -41,4 +43,13 @@ function App() {
   }
 }
 
-render(<App />, document.getElementById('app')!);
+// The company side has its own sign-in, so it sits outside the learner app.
+function Root() {
+  const [path, setPath] = useState(location.pathname);
+  useEffect(() => onRoute(setPath), []);
+  if (path === '/admin') return <Admin />;
+  if (path.startsWith('/sponsor/')) return <SponsorDash token={path.slice('/sponsor/'.length)} />;
+  return <App />;
+}
+
+render(<Root />, document.getElementById('app')!);

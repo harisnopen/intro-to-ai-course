@@ -1,0 +1,187 @@
+import { Hono, type Context } from 'hono';
+import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
+import { GOALS, LESSON_3, MAX_PROMPT_CHARS, PACES, WORLDS, type Me, type Prefs } from '../src/shared/course';
+
+export interface Env {
+  DB: D1Database;
+  AI: Ai;
+  ASSETS: Fetcher;
+  AI_MODEL: string;
+  AI_DAILY_CAP: string;
+  /** Set to "1" in .dev.vars to get canned AI answers without a Cloudflare login. */
+  MOCK_AI?: string;
+}
+
+type Learner = { id: string; name: string | null; prefs: string; sponsor_id: string };
+type App = { Bindings: Env; Variables: { learner: Learner } };
+const app = new Hono<App>();
+
+const SESSION_DAYS = 60;
+const REDEEMS_PER_MINUTE = 10;
+const now = () => Math.floor(Date.now() / 1000);
+const today = () => new Date().toISOString().slice(0, 10);
+
+async function sha256(text: string) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** "sun4f7k 92qd" -> "SUN4-F7K9-2QD". Codes are 12 letters and digits, shown in groups of four. */
+export function normaliseCode(raw: string) {
+  const s = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return s.length === 12 ? `${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}` : null;
+}
+
+async function loadMe(env: Env, l: Learner): Promise<Me> {
+  const [sponsor, done, usage] = await Promise.all([
+    env.DB.prepare('SELECT name, logo_url FROM sponsors WHERE id = ?').bind(l.sponsor_id).first<{ name: string; logo_url: string | null }>(),
+    env.DB.prepare('SELECT item FROM progress WHERE learner_id = ?').bind(l.id).all<{ item: string }>(),
+    env.DB.prepare('SELECT count FROM ai_usage WHERE learner_id = ? AND day = ?').bind(l.id, today()).first<{ count: number }>(),
+  ]);
+  return {
+    name: l.name,
+    prefs: JSON.parse(l.prefs || '{}'),
+    sponsor: { name: sponsor?.name ?? '', logoUrl: sponsor?.logo_url ?? null },
+    done: done.results.map((r) => r.item),
+    aiLeftToday: Math.max(0, Number(env.AI_DAILY_CAP) - (usage?.count ?? 0)),
+  };
+}
+
+// ---- sign-in with an access code ----
+app.post('/api/redeem', async (c) => {
+  const ip = c.req.header('cf-connecting-ip') ?? 'local';
+  const minute = Math.floor(now() / 60);
+  const tries = await c.env.DB.prepare(
+    'INSERT INTO redeem_attempts (ip, minute, count) VALUES (?, ?, 1) ON CONFLICT (ip, minute) DO UPDATE SET count = count + 1 RETURNING count',
+  ).bind(ip, minute).first<{ count: number }>();
+  if ((tries?.count ?? 0) > REDEEMS_PER_MINUTE) return c.json({ error: 'Too many tries. Wait a minute and try again.' }, 429);
+
+  const body = await c.req.json<{ code?: string }>().catch(() => ({} as { code?: string }));
+  const code = normaliseCode(String(body.code ?? ''));
+  if (!code) return c.json({ error: 'A code has 12 letters and numbers. Check the card or email from your sponsor.' }, 400);
+
+  const row = await c.env.DB.prepare('SELECT code, sponsor_id FROM codes WHERE code = ?').bind(code).first<{ code: string; sponsor_id: string }>();
+  if (!row) return c.json({ error: "We can't find that code. Check it and try again." }, 404);
+
+  // First use creates the learner; later uses on any device return to the same one.
+  let learner = await c.env.DB.prepare('SELECT id, name, prefs, sponsor_id FROM learners WHERE code = ?').bind(code).first<Learner>();
+  if (!learner) {
+    learner = { id: crypto.randomUUID(), name: null, prefs: '{}', sponsor_id: row.sponsor_id };
+    await c.env.DB.batch([
+      c.env.DB.prepare('INSERT INTO learners (id, code, sponsor_id) VALUES (?, ?, ?)').bind(learner.id, code, row.sponsor_id),
+      c.env.DB.prepare('UPDATE codes SET redeemed_at = ? WHERE code = ? AND redeemed_at IS NULL').bind(now(), code),
+    ]);
+  }
+
+  const token = crypto.randomUUID() + crypto.randomUUID();
+  await c.env.DB.prepare('INSERT INTO sessions (token_hash, learner_id, expires_at) VALUES (?, ?, ?)')
+    .bind(await sha256(token), learner.id, now() + SESSION_DAYS * 86400).run();
+  setCookie(c, 'sid', token, { httpOnly: true, secure: true, sameSite: 'Lax', path: '/', maxAge: SESSION_DAYS * 86400 });
+  return c.json(await loadMe(c.env, learner));
+});
+
+// ---- everything below needs a signed-in learner ----
+app.use('/api/*', async (c, next) => {
+  const token = getCookie(c, 'sid');
+  const learner = token
+    ? await c.env.DB.prepare(
+        'SELECT l.id, l.name, l.prefs, l.sponsor_id FROM sessions s JOIN learners l ON l.id = s.learner_id WHERE s.token_hash = ? AND s.expires_at > ?',
+      ).bind(await sha256(token), now()).first<Learner>()
+    : null;
+  if (!learner) return c.json({ error: 'Please enter your access code.' }, 401);
+  c.set('learner', learner);
+  await next();
+});
+
+app.get('/api/me', async (c) => {
+  const l = c.get('learner');
+  c.executionCtx.waitUntil(c.env.DB.prepare('UPDATE learners SET last_seen = ? WHERE id = ?').bind(now(), l.id).run());
+  return c.json(await loadMe(c.env, l));
+});
+
+app.put('/api/me', async (c) => {
+  const l = c.get('learner');
+  const body = await c.req.json<{ name?: string; prefs?: Prefs }>().catch(() => ({} as { name?: string; prefs?: Prefs }));
+  const p = body.prefs ?? {};
+  const prefs: Prefs = { ...JSON.parse(l.prefs || '{}') };
+  if (p.world && p.world in WORLDS) prefs.world = p.world;
+  if (p.goal && p.goal in GOALS) prefs.goal = p.goal;
+  if (p.pace && p.pace in PACES) prefs.pace = p.pace;
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0, 60) || null : l.name;
+  await c.env.DB.prepare('UPDATE learners SET name = ?, prefs = ? WHERE id = ?').bind(name, JSON.stringify(prefs), l.id).run();
+  return c.json(await loadMe(c.env, { ...l, name, prefs: JSON.stringify(prefs) }));
+});
+
+app.post('/api/progress', async (c) => {
+  const l = c.get('learner');
+  const body = await c.req.json<{ item?: string; score?: number }>().catch(() => ({} as { item?: string; score?: number }));
+  if (!/^m[1-6]\.(lesson|task|playground)$/.test(body.item ?? '')) return c.json({ error: 'Unknown step.' }, 400);
+  const score = Number.isInteger(body.score) ? body.score! : null;
+  await c.env.DB.prepare(
+    'INSERT INTO progress (learner_id, item, score) VALUES (?, ?, ?) ON CONFLICT (learner_id, item) DO UPDATE SET score = MAX(COALESCE(score, 0), COALESCE(excluded.score, 0))',
+  ).bind(l.id, body.item, score).run();
+  return c.json(await loadMe(c.env, l));
+});
+
+app.post('/api/logout', async (c) => {
+  const token = getCookie(c, 'sid');
+  if (token) await c.env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
+  deleteCookie(c, 'sid', { path: '/' });
+  return c.json({ ok: true });
+});
+
+// ---- AI: playground and Ask Mira ----
+const MIRA = `You are Mira, a friendly guide in a beginners' course called Introduction to AI. Learners are adults with no technical background.
+Answer in plain, warm language, in the language the learner writes in. Keep answers under 120 words. No jargon, no markdown headings.
+You are an AI and say so if asked. If asked for medical, legal or financial decisions, give general information and suggest a professional.
+Never ask for personal details. Politely decline anything harmful or unrelated to learning about AI and bring the learner back to the lesson.`;
+
+const PLAYGROUND = `You are the AI in a practice playground inside a beginners' course about AI. Do exactly what the learner's prompt asks, as a helpful assistant would.
+Match the detail of the request: a vague prompt gets a short, general answer; a detailed prompt gets a specific one. Keep answers under 180 words.
+Use plain text with short lines or simple dashes for lists. Decline harmful requests in one sentence. Never ask for personal details.`;
+
+async function spendAi(env: Env, learnerId: string) {
+  const row = await env.DB.prepare(
+    'INSERT INTO ai_usage (learner_id, day, count) VALUES (?, ?, 1) ON CONFLICT (learner_id, day) DO UPDATE SET count = count + 1 RETURNING count',
+  ).bind(learnerId, today()).first<{ count: number }>();
+  const cap = Number(env.AI_DAILY_CAP);
+  return { allowed: (row?.count ?? 1) <= cap, left: Math.max(0, cap - (row?.count ?? 1)) };
+}
+
+async function runModel(env: Env, system: string, user: string, maxTokens: number): Promise<string> {
+  if (env.MOCK_AI === '1') return `(Practice answer, AI is switched off on this machine.) You asked: “${user.slice(0, 120)}”`;
+  const out = (await env.AI.run(env.AI_MODEL as keyof AiModels, {
+    messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+    max_tokens: maxTokens,
+    temperature: 0.6,
+  } as never)) as { response?: string; choices?: { message?: { content?: string } }[] };
+  // Older models answer in `response`, newer ones in an OpenAI-style `choices` list.
+  const text = out.response ?? out.choices?.[0]?.message?.content ?? '';
+  if (!text.trim()) throw new Error('empty answer');
+  return text.trim();
+}
+
+function aiRoute(system: (l: Learner) => string, maxTokens: number) {
+  return async (c: Context<App>) => {
+    const l = c.get('learner');
+    const body = await c.req.json<{ text?: string }>().catch(() => ({} as { text?: string }));
+    const text = String(body.text ?? '').trim();
+    if (!text) return c.json({ error: 'Type something first.' }, 400);
+    if (text.length > MAX_PROMPT_CHARS) return c.json({ error: `Keep it under ${MAX_PROMPT_CHARS} characters.` }, 400);
+    const budget = await spendAi(c.env, l.id);
+    if (!budget.allowed) return c.json({ error: "You've used today's AI answers. They refill tomorrow.", aiLeftToday: 0 }, 429);
+    try {
+      return c.json({ answer: await runModel(c.env, system(l), text, maxTokens), aiLeftToday: budget.left });
+    } catch (e) {
+      console.error('AI call failed', e);
+      return c.json({ error: 'The AI did not answer. Try again in a moment.', aiLeftToday: budget.left }, 502);
+    }
+  };
+}
+
+app.post('/api/ask', aiRoute(() => `${MIRA}\n\n${LESSON_3.summary}`, 300));
+app.post('/api/playground', aiRoute(() => PLAYGROUND, 450));
+
+app.all('/api/*', (c) => c.json({ error: 'Not found.' }, 404));
+
+export default app;

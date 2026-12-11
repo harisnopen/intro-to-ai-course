@@ -11,19 +11,16 @@
 // The key is only held in memory while this runs; it is never written to a file.
 import readline from 'node:readline';
 import { execFileSync, spawnSync } from "node:child_process";
-import { saveLocal, writeDeployConfig } from './config.mjs';
+import { readLocal, saveLocal, writeDeployConfig } from './config.mjs';
+import { ask, forget, secret } from './secret.mjs';
 
-function ask(question, { hidden = false } = {}) {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-  return new Promise((resolve) => {
-    if (hidden) rl._writeToOutput = (s) => { if (s.includes(question)) process.stdout.write(question); };   // do not echo the key
-    rl.question(question, (answer) => { rl.close(); if (hidden) process.stdout.write('\n'); resolve(answer.trim()); });
-  });
-}
 const step = (text) => console.log(`\n== ${text}`);
 
-const key = process.env.ELEVENLABS_API_KEY || await ask('Paste your ElevenLabs API key (it will not be shown), then press Enter: ', { hidden: true });
-const voice = process.env.ELEVENLABS_VOICE_ID || await ask('Paste the Voice ID, then press Enter: ');
+const key = await secret('ELEVENLABS_API_KEY', 'ElevenLabs');
+// The Voice ID is asked for once and then kept in .deploy.json. To change it: npm run set -- voiceId <id>
+const savedVoice = readLocal().voiceId;
+if (savedVoice) console.log(`Using the saved Voice ID ${savedVoice}.`);
+const voice = process.env.ELEVENLABS_VOICE_ID || savedVoice || await ask('Paste the Voice ID, then press Enter: ');
 if (!key || !/^[A-Za-z0-9]{10,40}$/.test(voice)) { console.error('Both an API key and a Voice ID (letters and numbers) are needed.'); process.exit(1); }
 
 console.log(`Key received: ${key.length} characters${key.startsWith('sk_') ? ', starts with sk_' : ', does NOT start with sk_ (ElevenLabs keys normally do)'}.`);
@@ -40,6 +37,7 @@ if (check.ok) {
     // A restricted key may be allowed to speak but not to look up voices. The recording step is the real test.
     console.log('This key cannot look up voices, which is fine if it is allowed to do Text to Speech. Carrying on.');
   } else if (check.status === 401) {
+    forget('ELEVENLABS_API_KEY');   // do not keep a key that was refused
     console.error('\nElevenLabs did not accept the key. Create a new key in ElevenLabs (API Keys), copy it with the copy button,\nand run `npm run voice` again. Paste once, then press Enter.');
     process.exit(1);
   } else {

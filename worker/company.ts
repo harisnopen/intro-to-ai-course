@@ -1,5 +1,6 @@
 // The company side: an admin area for the course owner and a read-only dashboard for each sponsor.
 // Registered before the learner sign-in check, because neither uses a learner's access code.
+import { diagnose } from './ai';
 import { Hono, type Context } from 'hono';
 import type { Env } from './index';
 import { MODULES, REQUIRED } from '../src/shared/course';
@@ -143,6 +144,9 @@ admin.get('/requests', async (c) => {
   const rows = await c.env.DB.prepare('SELECT id, company, name, email, codes, message, created_at FROM requests ORDER BY created_at DESC LIMIT 200').all<{ id: number; company: string; name: string; email: string; codes: number | null; message: string | null; created_at: number }>();
   return c.json({ requests: rows.results.map((r) => ({ ...r, created: day(r.created_at) })) });
 });
+
+/** Asks the AI one tiny question in each of the ways the site tries, and reports what came back. */
+admin.get('/ai-test', async (c) => c.json({ report: await diagnose(c.env) }));
 
 admin.get('/feedback', async (c) => {
   const [sum, comments] = await Promise.all([

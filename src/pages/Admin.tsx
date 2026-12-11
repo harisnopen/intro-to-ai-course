@@ -37,6 +37,7 @@ export function Admin() {
   const [busy, setBusy] = useState(false);
   const [reqs, setReqs] = useState<Req[]>([]);
   const [fb, setFb] = useState<Fb | null>(null);
+  const [aiReport, setAiReport] = useState<{ way: string; ok: boolean; ms: number; detail: string }[] | null>(null);
   const [edit, setEdit] = useState<{ id: string; name: string; logoUrl: string; welcome: string; email: string } | null>(null);
 
   async function load(t = token) {
@@ -81,6 +82,13 @@ export function Admin() {
         <button class="btn ghost" style={{ minHeight: '44px' }} onClick={() => { try { sessionStorage.removeItem(KEY); } catch { /* ignore */ } setToken(''); setRows(null); }}>Lock</button>
       </div>
       <h1 style={{ fontSize: '30px' }}>Sponsors and codes</h1>
+      <div class="card">
+        <div class="row" style={{ alignItems: 'center', gap: '12px' }}>
+          <button class="btn ghost" disabled={busy} onClick={() => act(async () => { setAiReport((await call<{ report: { way: string; ok: boolean; ms: number; detail: string }[] }>(token, 'GET', 'ai-test')).report); return 'AI test finished.'; })}>Test the AI</button>
+          <span class="muted" style={{ fontSize: '14px' }}>Asks the AI one small question in each way the site tries. Use it when learners see “The AI did not answer”.</span>
+        </div>
+        {aiReport && <ul style={{ margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '14px' }}>{aiReport.map((r) => <li><b>{r.ok ? 'Works' : 'Fails'}</b> · {r.way} · {r.ms} ms<br /><span class="muted" style={{ overflowWrap: 'anywhere' }}>{r.detail}</span></li>)}</ul>}
+      </div>
 
       <div class="tiles">
         <div class="tile"><span>Sponsors</span><b>{rows.length}</b></div>

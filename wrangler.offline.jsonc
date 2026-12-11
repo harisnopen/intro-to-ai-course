@@ -19,6 +19,8 @@
   "vars": {
     // Any Workers AI text model. Checked against Cloudflare's model list on 2026-12-10.
     "AI_MODEL": "@cf/zai-org/glm-4.7-flash",
+    // Used when the main model gives no answer.
+    "AI_FALLBACK_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     // AI answers each learner may request per day (playground + Ask Mira together).
     "AI_DAILY_CAP": "40",
     // Mira's ElevenLabs voice. `npm run voice` keeps the voice id in .deploy.json and stores the API key as a secret.

@@ -4,12 +4,15 @@ import { admin, sponsor } from './company';
 import { COURSE_IDS, EXTRA_ITEM, GOALS, MAX_PROMPT_CHARS, PACES, REQUIRED, ROLEPLAYS, WORLDS, courseItems, isCourse, lessonOf, type CourseId, type Lang, type Me, type Prefs, type RoleplayId } from '../src/shared/course';
 import { tr } from '../src/shared/el';
 import { open } from './public';
+import { runModel, type Turn } from './ai';
 
 export interface Env {
   DB: D1Database;
   AI: Ai;
   ASSETS: Fetcher;
   AI_MODEL: string;
+  /** Used when the main model gives no answer. */
+  AI_FALLBACK_MODEL?: string;
   AI_DAILY_CAP: string;
   /** ElevenLabs. The key is a secret (`npm run voice` sets it); without it Mira uses the browser's voice. */
   ELEVENLABS_API_KEY?: string;
@@ -217,21 +220,6 @@ async function spendAi(env: Env, learnerId: string) {
   ).bind(learnerId, today()).first<{ count: number }>();
   const cap = Number(env.AI_DAILY_CAP);
   return { allowed: (row?.count ?? 1) <= cap, left: Math.max(0, cap - (row?.count ?? 1)) };
-}
-
-type Turn = { role: 'user' | 'assistant'; content: string };
-async function runModel(env: Env, system: string, user: string | Turn[], maxTokens: number): Promise<string> {
-  const turns: Turn[] = typeof user === 'string' ? [{ role: 'user', content: user }] : user;
-  if (env.MOCK_AI === '1') return `(Practice answer, AI is switched off on this machine.) You said: “${turns[turns.length - 1].content.slice(0, 120)}”`;
-  const out = (await env.AI.run(env.AI_MODEL as keyof AiModels, {
-    messages: [{ role: 'system', content: system }, ...turns],
-    max_tokens: maxTokens,
-    temperature: 0.6,
-  } as never)) as { response?: string; choices?: { message?: { content?: string } }[] };
-  // Older models answer in `response`, newer ones in an OpenAI-style `choices` list.
-  const text = out.response ?? out.choices?.[0]?.message?.content ?? '';
-  if (!text.trim()) throw new Error('empty answer');
-  return text.trim();
 }
 
 function aiRoute(system: (module: number, lang: Lang, course: CourseId | null) => string, maxTokens: number) {

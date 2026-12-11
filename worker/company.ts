@@ -2,6 +2,7 @@
 // Registered before the learner sign-in check, because neither uses a learner's access code.
 import { diagnose } from './ai';
 import { alert } from './alerts';
+import { usableColor } from '../src/shared/util';
 import { Hono, type Context } from 'hono';
 import type { Env } from './index';
 import { COURSES, COURSE_IDS, MODULES, REQUIRED, courseItems } from '../src/shared/course';
@@ -115,13 +116,13 @@ admin.use('*', async (c, next) => {
 
 admin.get('/sponsors', async (c) => {
   const rows = await c.env.DB.prepare(
-    `SELECT s.id, s.name, s.logo_url, s.dashboard_token, s.welcome, s.email,
+    `SELECT s.id, s.name, s.logo_url, s.dashboard_token, s.welcome, s.email, s.courses, s.color,
        (SELECT count(*) FROM codes c WHERE c.sponsor_id = s.id) AS codes,
        (SELECT count(*) FROM codes c WHERE c.sponsor_id = s.id AND c.redeemed_at IS NOT NULL) AS redeemed,
        (SELECT count(*) FROM (SELECT p.learner_id FROM progress p JOIN learners l ON l.id = p.learner_id WHERE l.sponsor_id = s.id AND p.item IN (${REQUIRED.map((i) => `'${i}'`).join(',')}) GROUP BY p.learner_id HAVING count(*) = ${REQUIRED.length})) AS completed
      FROM sponsors s ORDER BY s.created_at DESC`,
-  ).all<{ id: string; name: string; logo_url: string | null; dashboard_token: string; welcome: string | null; email: string | null; codes: number; redeemed: number; completed: number }>();
-  return c.json({ sponsors: rows.results.map((r) => ({ id: r.id, name: r.name, logoUrl: r.logo_url, dashboardToken: r.dashboard_token, welcome: r.welcome, email: r.email, codes: r.codes, redeemed: r.redeemed, completed: r.completed })) });
+  ).all<{ id: string; name: string; logo_url: string | null; dashboard_token: string; welcome: string | null; email: string | null; courses: string | null; color: string | null; codes: number; redeemed: number; completed: number }>();
+  return c.json({ sponsors: rows.results.map((r) => ({ id: r.id, name: r.name, logoUrl: r.logo_url, dashboardToken: r.dashboard_token, welcome: r.welcome, email: r.email, courses: r.courses ? r.courses.split(',') : [...COURSE_IDS], color: r.color, codes: r.codes, redeemed: r.redeemed, completed: r.completed })) });
 });
 
 /** "2027-03-31" -> the last second of that day (UTC). null for no date, undefined when the date is wrong or already past. */
@@ -145,7 +146,8 @@ admin.post('/sponsors', async (c) => {
 });
 
 admin.put('/sponsors/:id', async (c) => {
-  const body = await c.req.json<{ name?: string; logoUrl?: string; welcome?: string; email?: string }>().catch(() => ({} as { name?: string; logoUrl?: string; welcome?: string; email?: string }));
+  type SponsorEdit = { name?: string; logoUrl?: string; welcome?: string; email?: string; courses?: string[]; color?: string };
+  const body = await c.req.json<SponsorEdit>().catch(() => ({} as SponsorEdit));
   const name = String(body.name ?? '').trim().slice(0, 80);
   if (!name) return c.json({ error: 'Give the sponsor a name.' }, 400);
   const welcome = String(body.welcome ?? '').trim().slice(0, 300) || null;   // short: Mira says it out loud
@@ -153,7 +155,12 @@ admin.put('/sponsors/:id', async (c) => {
   const email = String(body.email ?? '').trim().toLowerCase().slice(0, 160) || null;
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return c.json({ error: 'That email address does not look right.' }, 400);
   if (email && await c.env.DB.prepare('SELECT 1 FROM sponsors WHERE email = ? AND id <> ?').bind(email, c.req.param('id')).first()) return c.json({ error: 'Another sponsor already uses that email address.' }, 400);
-  const r = await c.env.DB.prepare('UPDATE sponsors SET name = ?, logo_url = ?, welcome = ?, email = ? WHERE id = ?').bind(name, cleanLogo(body.logoUrl), welcome, email, c.req.param('id')).run();
+  // which short courses their learners see: all three is stored as empty; 'none' when every box is unticked
+  const picked = Array.isArray(body.courses) ? COURSE_IDS.filter((id) => body.courses!.includes(id)) : [...COURSE_IDS];
+  const courses = picked.length === COURSE_IDS.length ? null : picked.join(',') || 'none';
+  const color = String(body.color ?? '').trim() || null;
+  if (color && !usableColor(color)) return c.json({ error: 'The colour must look like #1A6B4F and be dark enough for white button text. Try a darker shade.' }, 400);
+  const r = await c.env.DB.prepare('UPDATE sponsors SET name = ?, logo_url = ?, welcome = ?, email = ?, courses = ?, color = ? WHERE id = ?').bind(name, cleanLogo(body.logoUrl), welcome, email, courses, color?.toUpperCase() ?? null, c.req.param('id')).run();
   return r.meta.changes ? c.json({ ok: true }) : c.json({ error: 'Sponsor not found.' }, 404);
 });
 

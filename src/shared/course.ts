@@ -147,7 +147,8 @@ export interface Me {
   code: string;
   name: string | null;
   prefs: Prefs;
-  sponsor: { name: string; logoUrl: string | null; welcome: string | null };
+  /** `courses`: the short courses this sponsor offers. `color`: their own accent colour, or null. */
+  sponsor: { name: string; logoUrl: string | null; welcome: string | null; courses: CourseId[]; color: string | null };
   done: string[];
   aiLeftToday: number;
   /** Days in a row with some activity, counting today or yesterday. */

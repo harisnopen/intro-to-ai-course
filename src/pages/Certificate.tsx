@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { api } from '../api';
 import { Brand, Link } from '../components/ui';
 import { COURSES, MODULES, REQUIRED, courseItems, type CourseId } from '../shared/course';
-import { Badge, COURSE_LOOK, ReadyBadge } from '../components/Badge';
+import { Badge, COURSE_LOOK, CourseBadge, ReadyBadge } from '../components/Badge';
 import type { PageProps } from '../main';
 import { locale, t } from '../i18n';
 
@@ -32,23 +32,24 @@ export function Certificate({ me, setMe, course }: PageProps & { course?: Course
     setBusy(false);
   }
 
-  if (!finishedOn) {
-    const left = steps.filter((i) => !me.done.includes(i)).length;
-    return (
-      <div class="page narrow">
-        <div class="top"><Brand /></div>
-        <div class="card"><h1 style={{ fontSize: '26px' }}>Not quite there yet</h1>
-          <p class="muted">{left === 1 ? t('One step to go.') : t('{n} steps to go.', { n: left })} {t('Finish every module and your certificate will be waiting here.')}</p>
-          <Link to={back} class="btn" >Back to my course</Link></div>
-      </div>
-    );
-  }
+  // Not earned yet: show what is left to do and an example of the certificate they are working towards.
+  const sample = !finishedOn, left = steps.filter((i) => !me.done.includes(i)).length;
 
   return (
     <div class="page narrow">
       <div class="top no-print" style={{ justifyContent: 'space-between' }}><Brand /><Link to={back} class="btn ghost">Back to my course</Link></div>
 
-      {!shown && (
+      {sample && (
+        <div class="card no-print" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div class="col" style={{ gap: '6px', flex: '1 1 340px' }}>
+            <h1 style={{ fontSize: '26px' }}>This is the certificate you are working towards</h1>
+            <p class="muted">{left === 1 ? t('One step to go.') : t('{n} steps to go.', { n: left })} {t('Finish every module and it will be yours, with your own name, date and number.')}</p>
+          </div>
+          <Link to={back} class="btn">Back to my course</Link>
+        </div>
+      )}
+
+      {!sample && !shown && (
         <form class="card no-print" onSubmit={(e) => { e.preventDefault(); setShown(name.trim()); }}>
           <label for="cn" style={{ fontFamily: 'var(--display)', fontWeight: 600, fontSize: '19px' }}>Which name should appear on your certificate?</label>
           <div class="row" style={{ gap: '12px' }}>
@@ -62,7 +63,8 @@ export function Certificate({ me, setMe, course }: PageProps & { course?: Course
         </form>
       )}
 
-      <div class="cert2"><div class="sheet">
+      <div class={`cert2 ${sample ? 'sample' : ''}`} aria-label={sample ? t('Example certificate') : undefined}><div class="sheet">
+        {sample && <span class="stamp" aria-hidden="true">{t('Example')}</span>}
         <div class="band" style={course ? { background: COURSE_LOOK[course].tint } : undefined}>
           {course
             ? <span class="tile" style={{ color: COURSE_LOOK[course].ink }}>{COURSE_LOOK[course].icon}</span>
@@ -76,20 +78,23 @@ export function Certificate({ me, setMe, course }: PageProps & { course?: Course
           </div>
           <span class="kicker">Certificate of completion</span>
           <p class="small">This certifies that</p>
-          <p class="who" data-keep>{shown || t('[Your name]')}</p>
+          <p class="who" data-keep>{sample ? t('Your name here') : shown || t('[Your name]')}</p>
           <i class="rule" />
           <p class="small">has completed the course</p>
           <p class="what">{what.title}</p>
           <p class="about">{what.about}</p>
-          {!course && <div class="row6">{MODULES.map((m) => <div><Badge n={m.id} size={56} /><span>{m.badge}</span></div>)}</div>}
+          {course
+            ? <div class="row6 three">{COURSES[course].modules.map((m, i) => <div><CourseBadge course={course} n={i + 1} size={56} /><span>{m.badge}</span></div>)}</div>
+            : <div class="row6">{MODULES.map((m) => <div><Badge n={m.id} size={56} /><span>{m.badge}</span></div>)}</div>}
           <div class="foot">
-            <div><span>Completed on</span><b data-keep>{longDate(finishedOn)}</b></div>
-            <div><span>Certificate number</span><b data-keep>{me.certificateId}</b></div>
-            <div><span>Check it is genuine at</span><b data-keep>{verifyUrl.replace(/^https?:\/\//, '')}</b></div>
+            <div><span>Completed on</span><b data-keep>{finishedOn ? longDate(finishedOn) : t('The day you finish')}</b></div>
+            <div><span>Certificate number</span><b data-keep>{sample ? '——' : me.certificateId}</b></div>
+            <div><span>Check it is genuine at</span><b data-keep>{sample ? `${location.host}/verify/…` : verifyUrl.replace(/^https?:\/\//, '')}</b></div>
           </div>
         </div>
       </div></div>
 
+      {!sample && <>
       <div class="row no-print" style={{ gap: '12px', alignItems: 'center' }}>
         <button class="btn" onClick={() => window.print()} disabled={!shown}>Print or save as PDF</button>
         {shown && <button class="btn ghost" onClick={() => setShown('')}>Change the name</button>}
@@ -122,6 +127,7 @@ export function Certificate({ me, setMe, course }: PageProps & { course?: Course
             {error && <p class="error" role="alert">{error}</p>}
             <button class="btn" style={{ alignSelf: 'flex-start' }} disabled={busy}>Send feedback</button>
           </form>}
+      </>}
     </div>
   );
 }

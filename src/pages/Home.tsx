@@ -2,7 +2,7 @@ import { api } from '../api';
 import { useState } from 'preact/hooks';
 import { Brand, CodeCard, LegalLinks, Link, Sponsor } from '../components/ui';
 import { Badge, COURSE_LOOK, ReadyBadge } from '../components/Badge';
-import { COURSES, COURSE_IDS, MODULES, REQUIRED, WORLDS, courseItems, coursePath, dailyFor, lessonOf, moduleDone, nextItem, pathFor } from '../shared/course';
+import { COURSES, MODULES, REQUIRED, WORLDS, courseItems, coursePath, dailyFor, lessonOf, moduleDone, nextItem, pathFor } from '../shared/course';
 import type { PageProps } from '../main';
 import { lang, locale, setLang, t } from '../i18n';
 
@@ -87,7 +87,7 @@ export function Home({ me }: PageProps) {
         <Link to="/talk" title="Talk to Mira">{ico('M9 6a3 3 0 016 0v5a3 3 0 01-6 0zM5 11a7 7 0 0014 0M12 18v3')}Talk to Mira</Link>
         <Link to="/playground" title="Playground">{ico('M5 4h14a2 2 0 012 2v8a2 2 0 01-2 2h-7l-5 4v-4H5a2 2 0 01-2-2V6a2 2 0 012-2zM8 8l2.5 2L8 12M13 12h3')}Playground</Link>
         <Link to="/daily" title="Daily challenge">{ico('M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2zM3 10h18M8 3v4M16 3v4')}Daily challenge</Link>
-        <a href="#courses" title="Short courses">{ico('M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 21V5M9 7h6')}Short courses</a>
+        {me.sponsor.courses.length > 0 && <a href="#courses" title="Short courses">{ico('M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 21V5M9 7h6')}Short courses</a>}
         <a href="#badges" title="Badges">{ico('M12 3a6 6 0 100 12 6 6 0 000-12zM8.5 14l-1.5 7 5-3 5 3-1.5-7')}Badges</a>
         <Link to="/certificate" title="Certificate">{ico('M5 4h14v12H5zM8 8h8M8 11h5M9 16v4l3-2 3 2v-4')}Certificate</Link>
       </div>
@@ -228,10 +228,10 @@ export function Home({ me }: PageProps) {
         </div>
       </section>
 
-      <section class="col" id="courses">
+      {me.sponsor.courses.length > 0 && <section class="col" id="courses">
         <div class="sec-head"><h2>Short courses</h2><span class="muted">Three modules each, about 15 minutes, with their own certificate</span></div>
         <div class="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
-          {COURSE_IDS.map((id) => {
+          {me.sponsor.courses.map((id) => {
             const c = COURSES[id], look = COURSE_LOOK[id], steps = courseItems(id);
             const n = steps.filter((i) => me.done.includes(i)).length, complete = n === steps.length;
             const next = steps.find((i) => !me.done.includes(i));
@@ -262,7 +262,7 @@ export function Home({ me }: PageProps) {
             );
           })}
         </div>
-      </section>
+      </section>}
 
     </div>
     </div>

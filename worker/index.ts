@@ -3,7 +3,8 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { admin, sponsor } from './company';
 import { COURSE_IDS, EXTRA_ITEM, PASS, GOALS, MAX_PROMPT_CHARS, PACES, REQUIRED, ROLEPLAYS, WORLDS, courseItems, isCourse, lessonOf, type CourseId, type Lang, type Me, type Prefs, type RoleplayId } from '../src/shared/course';
 import { tr } from '../src/shared/el';
-import { open } from './public';
+import { usableColor } from '../src/shared/util';
+import { certificate, open } from './public';
 import { runModel, type Turn } from './ai';
 import { alert, daily } from './alerts';
 
@@ -87,11 +88,14 @@ function streakOf(days: string[]) {
   return n;
 }
 
+/** The short courses a sponsor offers: all of them unless the sponsor chose some. */
+export const offered = (list: string | null | undefined): CourseId[] => (list ? COURSE_IDS.filter((id) => list.split(',').includes(id)) : COURSE_IDS);
+
 async function loadMe(env: Env, l: Learner): Promise<Me> {
   // Seeing the course counts as activity for the streak.
   await env.DB.prepare('INSERT OR IGNORE INTO activity (learner_id, day) VALUES (?, ?)').bind(l.id, today()).run();
   const [sponsor, done, usage, days, feedback] = await Promise.all([
-    env.DB.prepare('SELECT name, logo_url, welcome FROM sponsors WHERE id = ?').bind(l.sponsor_id).first<{ name: string; logo_url: string | null; welcome: string | null }>(),
+    env.DB.prepare('SELECT name, logo_url, welcome, courses, color FROM sponsors WHERE id = ?').bind(l.sponsor_id).first<{ name: string; logo_url: string | null; welcome: string | null; courses: string | null; color: string | null }>(),
     env.DB.prepare('SELECT item, done_at FROM progress WHERE learner_id = ?').bind(l.id).all<{ item: string; done_at: number }>(),
     env.DB.prepare('SELECT count FROM ai_usage WHERE learner_id = ? AND day = ?').bind(l.id, today()).first<{ count: number }>(),
     env.DB.prepare('SELECT day FROM activity WHERE learner_id = ? ORDER BY day DESC LIMIT 400').bind(l.id).all<{ day: string }>(),
@@ -110,7 +114,7 @@ async function loadMe(env: Env, l: Learner): Promise<Me> {
     code: l.code,
     name: null,   // names are never kept on the server; a first name, if given, stays in the learner's browser
     prefs: JSON.parse(l.prefs || '{}'),
-    sponsor: { name: sponsor?.name ?? '', logoUrl: sponsor?.logo_url ?? null, welcome: sponsor?.welcome ?? null },
+    sponsor: { name: sponsor?.name ?? '', logoUrl: sponsor?.logo_url ?? null, welcome: sponsor?.welcome ?? null, courses: offered(sponsor?.courses), color: sponsor?.color && usableColor(sponsor.color) ? sponsor.color : null },
     done: items,
     aiLeftToday: Math.max(0, Number(env.AI_DAILY_CAP) - (usage?.count ?? 0)),
     streak: streakOf(days.results.map((d) => d.day)),
@@ -120,6 +124,30 @@ async function loadMe(env: Env, l: Learner): Promise<Me> {
     courses,
   };
 }
+
+// ---- certificate links: the page itself, with a title and picture for link previews ----
+// When a certificate link is pasted into LinkedIn or a chat, that service reads these tags to draw its preview card.
+async function withPreview(c: Context<App>) {
+  const url = new URL(c.req.url), [, first, id = '', course] = url.pathname.split('/');
+  const page = await c.env.ASSETS.fetch(new Request(new URL('/index.html', url), { headers: c.req.raw.headers }));
+  const found = first === 'verify' ? await certificate(c.env, id, course).catch(() => null) : null;
+  // preview services need full addresses, which the page file itself cannot know
+  const tags: Record<string, string> = found
+    ? {
+        'og:title': `Certificate: ${found.course}`,
+        'og:description': `Completed on ${found.finishedOn}${found.sponsor ? `, made possible by ${found.sponsor}` : ''}. Open the link to confirm it is genuine.`,
+        'og:image': `${url.origin}/og-certificate.png`,
+      }
+    : { 'og:image': `${url.origin}/og.png` };
+  return new HTMLRewriter()
+    .on('meta[property]', { element(el) { const v = tags[el.getAttribute('property') ?? '']; if (v) el.setAttribute('content', v); } })
+    .on('title', { element(el) { if (found) el.setInnerContent(tags['og:title']); } })
+    .on('head', { element(el) { el.append(`<meta property="og:url" content="${url.href.replace(/"/g, '&quot;')}">`, { html: true }); } })
+    .transform(page);
+}
+app.get('/', withPreview);
+app.get('/companies', withPreview);
+app.get('/verify/*', withPreview);
 
 // ---- the company side (its own sign-in, see company.ts) ----
 app.route('/api/admin', admin);
@@ -222,6 +250,12 @@ app.post('/api/progress', async (c) => {
   const l = c.get('learner');
   const body = await c.req.json<{ item?: string; score?: number }>().catch(() => ({} as { item?: string; score?: number }));
   if (!/^m[1-6]\.(lesson|task|playground)$/.test(body.item ?? '') && !EXTRA_ITEM.test(body.item ?? '')) return c.json({ error: 'Unknown step.' }, 400);
+  // steps of a short course count only if the learner's sponsor offers that course
+  const courseOfItem = body.item!.split('.')[0];
+  if (isCourse(courseOfItem)) {
+    const s = await c.env.DB.prepare('SELECT courses FROM sponsors WHERE id = ?').bind(l.sponsor_id).first<{ courses: string | null }>();
+    if (!offered(s?.courses).includes(courseOfItem)) return c.json({ error: 'Unknown step.' }, 400);
+  }
   const score = Number.isInteger(body.score) ? body.score! : null;
   // a task with right and wrong answers counts only once the pass mark is reached; the learner can try again
   const need = PASS[body.item!];

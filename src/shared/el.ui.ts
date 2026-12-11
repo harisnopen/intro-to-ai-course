@@ -496,4 +496,11 @@ export const UI: Record<string, string> = {
   "Hide the menu": "Απόκρυψη του μενού",
   "Show the menu": "Εμφάνιση του μενού",
   "out of 5 · {p}% would recommend": "στα 5 · το {p}% θα το σύστηνε",
+  "Another module done. You are one step closer to this course’s certificate.": "Άλλη μία ενότητα έγινε. Είσαι ένα βήμα πιο κοντά στο πιστοποιητικό αυτού του προγράμματος.",
+  "This is the certificate you are working towards": "Αυτό είναι το πιστοποιητικό που θα πάρεις",
+  "Finish every module and it will be yours, with your own name, date and number.": "Ολοκλήρωσε όλες τις ενότητες και θα γίνει δικό σου, με το όνομά σου, την ημερομηνία και τον αριθμό του.",
+  "Example certificate": "Παράδειγμα πιστοποιητικού",
+  "Example": "Παράδειγμα",
+  "The day you finish": "Η μέρα που θα τελειώσεις",
+  "Your name here": "Το όνομά σου εδώ",
 };

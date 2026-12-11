@@ -5,6 +5,7 @@ import { COURSES, courseItems, coursePath, lessonOf, type CourseId } from '../sh
 import type { PageProps } from '../main';
 import { lang, t } from '../i18n';
 import { Certificate } from './Certificate';
+import { CourseBadge, NewBadge } from '../components/Badge';
 import { Lesson } from './Lesson';
 import { Choose } from './Task';
 
@@ -28,6 +29,13 @@ function Overview({ me, course }: P) {
               ? <Link to={coursePath(next)} class="btn light">{count === 0 ? 'Start the course' : 'Continue'}</Link>
               : <Link to={`/course/${course}/certificate`} class="btn light">See my certificate</Link>}
           </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style={{ fontSize: '18px' }}>Badges</h2>
+        <div class="badges">
+          {c.modules.map((m, i) => { const won = me.done.includes(`${course}.${i + 1}.lesson`) && me.done.includes(`${course}.${i + 1}.task`); return <div class={`badge ${won ? 'won' : ''}`}><CourseBadge course={course} n={i + 1} earned={won} />{m.badge}</div>; })}
         </div>
       </div>
 
@@ -57,6 +65,7 @@ export function Course(p: P & { page?: string; n: number }) {
   if (page === 'task') return (
     <Choose key={`${course}${n}`} {...p} module={n} task={c.modules[n - 1].task}
       bonus={{
+        earned: <NewBadge n={n} course={course} />,
         item: `${course}.${n}.task`, label: `${t(c.title)} · ${t('Module {n}', { n })}`, back: `/course/${course}/lesson/${n}`,
         next: last ? { to: `/course/${course}/certificate`, label: 'Get my certificate' } : { to: `/course/${course}/lesson/${n + 1}`, label: t('Next: Module {n}', { n: n + 1 }) },
       }} />

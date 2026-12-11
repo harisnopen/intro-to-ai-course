@@ -3,6 +3,7 @@ import { api } from '../api';
 import { MiraHead } from '../components/Mira';
 import { Back, Link, StepTop } from '../components/ui';
 import { MAX_PROMPT_CHARS, MODULES, PRIVACY_TASK, TASKS, TEACH, WORLDS, passMark, type TaskDef } from '../shared/course';
+import type { ComponentChildren } from 'preact';
 import type { PageProps } from '../main';
 import { t } from '../i18n';
 import { NewBadge } from '../components/Badge';
@@ -44,7 +45,7 @@ function Finished({ module, title, text, again, to, badge }: { module: number; t
 
 // ---- choose the right answer, round by round (modules 1, 3, 4, 5) ----
 /** `bonus` runs the same task outside the six modules: the privacy check, and the tasks of the short extra courses. */
-export function Choose({ me, setMe, module, task, bonus }: P & { task: Extract<TaskDef, { kind: 'choose' }>; bonus?: { item: string; label: string; back?: string; next?: { to: string; label: string } } }) {
+export function Choose({ me, setMe, module, task, bonus }: P & { task: Extract<TaskDef, { kind: 'choose' }>; bonus?: { item: string; label: string; back?: string; next?: { to: string; label: string }; earned?: ComponentChildren } }) {
   const [round, setRound] = useState(0);
   const [picked, setPicked] = useState(-1);
   const [score, setScore] = useState(0);
@@ -91,6 +92,7 @@ export function Choose({ me, setMe, module, task, bonus }: P & { task: Extract<T
           : <p class="muted" style={{ fontSize: '15px' }}>{need ? t('Tap your answer. You need {need} of {total} right to pass, and you can always try again.', { need, total }) : "Tap your answer. You can't lose points here."}</p>}
       </>}
       {finished && passed && <Finished module={module} title={score === total ? 'A perfect round' : "You've got the idea"} text={`${t('You got {score} of {total} right.', { score, total })} ${t(task.wrapUp)}`} again={() => { setRound(0); setPicked(-1); setScore(0); }} to={bonus ? bonus.next ?? { to: '/home', label: 'Back to my course' } : undefined} badge={bonus || module === 3 ? undefined : module} />}
+      {finished && passed && bonus?.earned}
       {finished && !passed && (
         <div class="card" style={{ alignItems: 'center', textAlign: 'center', padding: '56px 32px' }} role="status">
           <MiraHead size={96} />

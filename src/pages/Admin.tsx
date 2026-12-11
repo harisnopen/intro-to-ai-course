@@ -1,8 +1,10 @@
+import { COURSES, COURSE_IDS } from '../shared/course';
+import { usableColor } from '../shared/util';
 import { useEffect, useState } from 'preact/hooks';
 import { Brand } from '../components/ui';
 
 interface Batch { batch: string; codes: number; redeemed: number; created: string; validUntil: string; withdrawn: number }
-interface SponsorRow { id: string; name: string; logoUrl: string | null; dashboardToken: string; welcome: string | null; email: string | null; codes: number; redeemed: number; completed: number }
+interface SponsorRow { id: string; name: string; logoUrl: string | null; dashboardToken: string; welcome: string | null; email: string | null; courses: string[]; color: string | null; codes: number; redeemed: number; completed: number }
 interface Req { id: number; company: string; name: string; email: string; codes: number | null; message: string | null; created: string }
 interface Fb { answers: number; rating: number | null; recommend: number | null; comments: { rating: number; comment: string; sponsor: string; created: string }[] }
 
@@ -44,7 +46,7 @@ export function Admin() {
   const openBatches = (r: SponsorRow) => call<{ batches: Batch[] }>(token, 'GET', `sponsors/${r.id}/batches`).then((d) => setBatches({ sponsor: r, list: d.batches }));
   const changeBatch = (b: Batch, body: object, done: string) => act(async () => { await call(token, 'PUT', `sponsors/${batches!.sponsor.id}/batches/${encodeURIComponent(b.batch)}`, body); await openBatches(batches!.sponsor); return done; });
   const [aiReport, setAiReport] = useState<{ way: string; ok: boolean; ms: number; detail: string }[] | null>(null);
-  const [edit, setEdit] = useState<{ id: string; name: string; logoUrl: string; welcome: string; email: string } | null>(null);
+  const [edit, setEdit] = useState<{ id: string; name: string; logoUrl: string; welcome: string; email: string; courses: string[]; color: string } | null>(null);
 
   async function load(t = token) {
     try {
@@ -141,7 +143,7 @@ export function Admin() {
                   </td>
                   <td>
                     <div class="row" style={{ gap: '8px' }}>
-                      <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => setEdit({ id: r.id, name: r.name, logoUrl: r.logoUrl ?? '', welcome: r.welcome ?? '', email: r.email ?? '' })}>Edit</button>
+                      <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => setEdit({ id: r.id, name: r.name, logoUrl: r.logoUrl ?? '', welcome: r.welcome ?? '', email: r.email ?? '', courses: r.courses, color: r.color ?? '' })}>Edit</button>
                       <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => act(() => openBatches(r).then(() => undefined))}>Batches</button>
                       <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => act(() => download(token, `sponsors/${r.id}/codes.csv`, `codes-${r.id}.csv`))}>All codes</button>
                       <a class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} href={`/sponsor/${r.dashboardToken}`} target="_blank" rel="noopener">Open dashboard</a>
@@ -197,6 +199,22 @@ export function Admin() {
           </div>
           <div class="col" style={{ gap: '6px' }}><label for="em" style={{ fontSize: '14px', fontWeight: 600 }}>Sign-in email (optional). The sponsor enters it at /sponsor and receives a link to their dashboard.</label>
             <input id="em" class="field" type="email" maxLength={160} style={{ maxWidth: '420px' }} value={edit.email} onInput={(e) => setEdit({ ...edit, email: (e.target as HTMLInputElement).value })} /></div>
+          <div class="row" style={{ gap: '24px' }}>
+            <fieldset style={{ border: 0, padding: 0, margin: 0, flex: '1 1 320px' }}>
+              <legend style={{ fontSize: '14px', fontWeight: 600, padding: 0, marginBottom: '8px' }}>Short courses their learners can take</legend>
+              <div class="row" style={{ gap: '8px' }}>
+                {COURSE_IDS.map((id) => <button type="button" class="chip" aria-pressed={edit.courses.includes(id)} onClick={() => setEdit({ ...edit, courses: edit.courses.includes(id) ? edit.courses.filter((x) => x !== id) : [...edit.courses, id] })}>{COURSES[id].title}</button>)}
+              </div>
+            </fieldset>
+            <div class="col" style={{ flex: '1 1 260px', gap: '6px' }}>
+              <label for="ec" style={{ fontSize: '14px', fontWeight: 600 }}>Their colour for buttons and highlights (optional)</label>
+              <div class="row" style={{ gap: '8px', alignItems: 'center', flexWrap: 'nowrap' }}>
+                <input id="ec" class="field" style={{ width: '140px' }} value={edit.color} maxLength={7} placeholder="#3D3AED" onInput={(e) => setEdit({ ...edit, color: (e.target as HTMLInputElement).value.trim() })} />
+                <span aria-hidden="true" style={{ width: '44px', height: '44px', borderRadius: '12px', border: '1px solid var(--line-strong)', background: /^#[0-9a-fA-F]{6}$/.test(edit.color) ? edit.color : 'var(--accent)' }} />
+                <span class="muted" style={{ fontSize: '13px' }}>{!edit.color ? 'Empty uses the standard indigo.' : usableColor(edit.color) ? 'White text reads well on it.' : 'Too light for white button text, or not a colour code.'}</span>
+              </div>
+            </div>
+          </div>
           <div class="col" style={{ gap: '6px' }}><label for="ew" style={{ fontSize: '14px', fontWeight: 600 }}>Welcome message (optional, up to 300 characters). Mira shows it and reads it aloud right after a learner enters their code.</label>
             <textarea id="ew" class="field" style={{ minHeight: '80px' }} maxLength={300} value={edit.welcome} placeholder="Welcome! We are delighted to give you this course. Enjoy getting to know AI." onInput={(e) => setEdit({ ...edit, welcome: (e.target as HTMLTextAreaElement).value })} /></div>
           <div class="row" style={{ gap: '10px' }}><button class="btn" disabled={busy}>Save</button><button type="button" class="btn ghost" onClick={() => setEdit(null)}>Cancel</button></div>

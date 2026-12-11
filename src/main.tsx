@@ -21,6 +21,7 @@ import { setMiraBadge } from './components/Mira';
 import { Course } from './pages/Course';
 import { SponsorEnter, SponsorLogin } from './pages/SponsorLogin';
 import { isCourse } from './shared/course';
+import { shade } from './shared/util';
 import { Legal } from './pages/Legal';
 import { Support } from './components/Support';
 import { isLegalPage } from './shared/legal';
@@ -46,12 +47,20 @@ function App() {
   // Mira wears the sponsor's logo wherever she appears
   useEffect(() => { const logo = me?.sponsor.logoUrl; setMiraBadge(logo ? (logo.startsWith('/') ? logo : '/api/sponsor-logo') : null); }, [me?.sponsor.logoUrl]);
 
+  // the sponsor's own colour replaces the standard indigo on buttons and highlights
+  useEffect(() => {
+    const color = me?.sponsor.color, root = document.documentElement.style;
+    const set: [string, string][] = color ? [['--accent', color], ['--accent-ink', shade(color, -0.25)], ['--accent-tint', shade(color, 0.9)], ['--accent-soft', shade(color, 0.95)]] : [];
+    for (const name of ['--accent', '--accent-ink', '--accent-tint', '--accent-soft']) root.removeProperty(name);
+    for (const [name, value] of set) root.setProperty(name, value);
+  }, [me?.sponsor.color]);
+
   if (me === undefined) return <div class="page" aria-busy="true" />;
   if (!me) return <Landing onIn={setMe} />;
   const p: PageProps = { me, setMe };
   // /lesson/4 and /task/4; plain /lesson and /task mean Module 3, as in the first version of the site
   const [, page, arg, sub, num] = path.split('/');
-  if (page === 'course' && isCourse(arg)) return <Course {...p} course={arg} page={sub} n={Number(num)} />;
+  if (page === 'course' && isCourse(arg) && me.sponsor.courses.includes(arg)) return <Course {...p} course={arg} page={sub} n={Number(num)} />;
   const module = Math.min(6, Math.max(1, Number(arg) || 3));
   switch (page) {
     case 'welcome': return <Personalise {...p} />;

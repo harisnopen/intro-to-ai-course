@@ -166,5 +166,25 @@ describe('pages and housekeeping', () => {
     const page = await fetch(`${B}/course/work`); expect(page.status).toBe(200); expect(await page.text()).toContain('<div id="app">');
     const api = await fetch(`${B}/api/nothing-here`); expect(api.status).toBe(401);   // behind the learner sign-in
   });
+  it('gives certificate links a title and picture for link previews', async () => {
+    const d = device(); const me = (await d('POST', '/api/redeem', { code: codes[3] })).data;   // finished the course above
+    const html = await fetch(`${B}/verify/${me.certificateId}`).then((r) => r.text());
+    expect(html).toContain('content="Certificate: Introduction to AI"');
+    expect(html).toContain(`content="${B}/og-certificate.png"`);
+    expect(html).toContain('<div id="app">');
+    const other = await fetch(`${B}/verify/0000000000`).then((r) => r.text());
+    expect(other).toContain(`content="${B}/og.png"`);   // an unknown number gets the ordinary preview
+    expect(await fetch(`${B}/`).then((r) => r.text())).toContain(`content="${B}/og.png"`);
+  });
+  it('offers only the short courses a sponsor chose, in the sponsor\'s colour', async () => {
+    expect((await admin('PUT', `sponsors/${sponsorId}`, { name: 'Test Sponsor', color: '#FFEE00' })).status).toBe(400);   // too light for white text
+    expect((await admin('PUT', `sponsors/${sponsorId}`, { name: 'Test Sponsor', color: '#0B6E4F', courses: ['work'] })).status).toBe(200);
+    const d = device(); const me = (await d('POST', '/api/redeem', { code: codes[6] })).data;
+    expect(me.sponsor).toMatchObject({ color: '#0B6E4F', courses: ['work'] });
+    expect((await d('POST', '/api/progress', { item: 'work.1.lesson' })).status).toBe(200);
+    expect((await d('POST', '/api/progress', { item: 'parents.1.lesson' })).status).toBe(400);
+    await admin('PUT', `sponsors/${sponsorId}`, { name: 'Test Sponsor' });   // back to everything, standard colour
+    expect((await d('GET', '/api/me')).data.sponsor).toMatchObject({ color: null, courses: ['work', 'parents', 'business'] });
+  });
   it('runs the daily job without error', async () => { expect((await fetch(`${B}/cdn-cgi/handler/scheduled?cron=0+6+*+*+*`)).status).toBe(200); });
 });

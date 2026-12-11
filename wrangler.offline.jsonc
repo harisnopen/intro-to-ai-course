@@ -10,7 +10,7 @@
     "directory": "./dist/",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/verify/*", "/", "/companies"]
   },
   // `npm run go-live` creates the database and keeps its real id in .deploy.json (not in git).
   "d1_databases": [

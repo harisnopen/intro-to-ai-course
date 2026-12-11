@@ -1,7 +1,7 @@
 // The six module badges, the "AI ready" badge for earning all six, and the picture each short course uses.
 // Drawn as SVG so they stay sharp on screen and on the printed certificate.
 import type { ComponentChildren } from 'preact';
-import { MODULES, type CourseId } from '../shared/course';
+import { COURSES, MODULES, type CourseId } from '../shared/course';
 
 interface Look { strong: string; tint: string; ink: string; icon: string }
 /** One per module, in module order. `icon` is a line drawing on a 24-unit grid. */
@@ -46,15 +46,25 @@ export const Badge = ({ n, size = 68, earned = true }: { n: number; size?: numbe
 export const ReadyBadge = ({ size = 112, label }: { size?: number; label?: string }) =>
   <Medal look={{ strong: '#0F1728', tint: '#6EE7B0', ink: '#0F1728' }} icon={STAR} size={size} earned dots label={label} />;
 
-/** The card shown at the moment a module is finished. */
-export function NewBadge({ n }: { n: number }) {
+// The short courses: three badges each, in the course's own colour.
+const COURSE_BADGES: Record<CourseId, { strong: string; tint: string; ink: string; icons: string[] }> = {
+  work: { strong: '#3D3AED', tint: '#ECECFE', ink: '#2A27B8', icons: ['M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', 'M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2', 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3'] },
+  parents: { strong: '#1F9D6B', tint: '#D7F5E6', ink: '#0B5B3A', icons: ['M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l4.5 4.5', 'M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5zM12 6v13', 'M12 20s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.5-7 10-7 10z'] },
+  business: { strong: '#E0862B', tint: '#FFE9D2', ink: '#8A4B08', icons: ['M4 10v4h3l8 4V6l-8 4zM18 9.5a3 3 0 010 5M7 14l1 5h2.5l-1-5', 'M4 5h11a2 2 0 012 2v5a2 2 0 01-2 2H9l-4 3v-3H4a2 2 0 01-2-2V7a2 2 0 012-2zM19 10h1a2 2 0 012 2v4a2 2 0 01-2 2h-1v2l-3-2h-3', 'M4 18h16M4 18L3 8l5 4 4-7 4 7 5-4-1 10'] },
+};
+/** The badge of module `n` (1 to 3) of a short course. */
+export const CourseBadge = ({ course, n, size = 68, earned = true }: { course: CourseId; n: number; size?: number; earned?: boolean }) =>
+  <Medal look={earned ? COURSE_BADGES[course] : LOCKED} icon={COURSE_BADGES[course].icons[n - 1]} size={size} earned={earned} />;
+
+/** The card shown at the moment a module is finished, in the main course or a short one. */
+export function NewBadge({ n, course }: { n: number; course?: CourseId }) {
   return (
     <div class="newbadge night" role="status">
-      <Badge n={n} size={84} />
+      {course ? <CourseBadge course={course} n={n} size={84} /> : <Badge n={n} size={84} />}
       <div class="col" style={{ gap: '5px', minWidth: 0 }}>
         <span class="eyebrow">New badge</span>
-        <b>{MODULES[n - 1].badge}</b>
-        <span class="muted">“{BADGE_LINES[n - 1]}”</span>
+        <b>{course ? COURSES[course].modules[n - 1].badge : MODULES[n - 1].badge}</b>
+        <span class="muted">“{course ? 'Another module done. You are one step closer to this course’s certificate.' : BADGE_LINES[n - 1]}”</span>
       </div>
     </div>
   );

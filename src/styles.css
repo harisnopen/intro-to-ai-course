@@ -353,3 +353,9 @@ main:focus { outline: none; }
   .side.mini .links.small { padding-top: 12px; }
 }
 @media (max-width: 860px) { .side .fold { display: none; } }
+
+/* certificate: three badges for a short course, and the example shown before it is earned */
+.cert2 .row6.three { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 50%; }
+.cert2.sample .sheet { opacity: 0.94; }
+.cert2 .stamp { position: absolute; z-index: 2; right: calc(54 * var(--u)); top: calc(150 * var(--u)); transform: rotate(-9deg); border: max(2px, calc(3 * var(--u))) solid #B42318; color: #B42318; border-radius: calc(12 * var(--u)); padding: calc(8 * var(--u)) calc(22 * var(--u)); font: 600 calc(30 * var(--u)) var(--display); letter-spacing: 0.12em; text-transform: uppercase; background: rgba(255, 255, 255, 0.85); }
+@media print { .cert2.sample { display: none; } }

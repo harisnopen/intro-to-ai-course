@@ -10,24 +10,28 @@ const LINK_MINUTES = 30;
 
 export const open = new Hono<{ Bindings: Env }>();
 
-/** Confirms a certificate number: the course, the date and the sponsor. The learner's name is not known to us. */
-open.get('/verify/:id', async (c) => {
-  const id = c.req.param('id').toLowerCase().replace(/[^0-9a-f]/g, '');
-  if (id.length !== 10) return c.json({ valid: false }, 404);
+/** Looks up a certificate number: the course, the date and the sponsor, or null. The learner's name is not known to us. */
+export async function certificate(env: Env, rawId: string, asked: string | undefined, lang: 'en' | 'el' = 'en') {
+  const id = rawId.toLowerCase().replace(/[^0-9a-f]/g, '');
+  if (id.length !== 10) return null;
   // learner ids look like 972360f8-bb12-...: the certificate number is the first ten hex digits
   const prefix = `${id.slice(0, 8)}-${id.slice(8)}`;
-  // ?course=work checks one of the short courses instead of the main one
-  const asked = c.req.query('course'), lang = c.req.header('x-lang') === 'el' ? 'el' : 'en';
-  if (asked && !isCourse(asked)) return c.json({ valid: false }, 404);
+  // a course name after the number checks one of the short courses instead of the main one
+  if (asked && !isCourse(asked)) return null;
   const steps = isCourse(asked) ? courseItems(asked) : REQUIRED, what = isCourse(asked) ? COURSES[asked] : MAIN;
-  const l = await c.env.DB.prepare(
+  const l = await env.DB.prepare(
     `SELECT l.id, s.name AS sponsor,
        (SELECT count(*) FROM progress p WHERE p.learner_id = l.id AND p.item IN (${steps.map(() => '?').join(',')})) AS done,
        (SELECT max(done_at) FROM progress p WHERE p.learner_id = l.id AND p.item IN (${steps.map(() => '?').join(',')})) AS last
      FROM learners l JOIN sponsors s ON s.id = l.sponsor_id WHERE l.id LIKE ? LIMIT 1`,
   ).bind(...steps, ...steps, `${prefix}%`).first<{ id: string; sponsor: string; done: number; last: number | null }>();
-  if (!l || l.done < steps.length || !l.last) return c.json({ valid: false }, 404);
-  return c.json({ valid: true, name: null, sponsor: l.sponsor, course: what.title, about: tr(lang, what.about), finishedOn: new Date(l.last * 1000).toISOString().slice(0, 10), certificateId: id.toUpperCase() });
+  if (!l || l.done < steps.length || !l.last) return null;
+  return { valid: true, name: null, sponsor: l.sponsor, course: what.title, about: tr(lang, what.about), finishedOn: new Date(l.last * 1000).toISOString().slice(0, 10), certificateId: id.toUpperCase() };
+}
+
+open.get('/verify/:id', async (c) => {
+  const found = await certificate(c.env, c.req.param('id'), c.req.query('course'), c.req.header('x-lang') === 'el' ? 'el' : 'en');
+  return found ? c.json(found) : c.json({ valid: false }, 404);
 });
 
 /** "Request codes" form on the page for companies. */

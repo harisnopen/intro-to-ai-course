@@ -1,8 +1,8 @@
 import { api } from '../api';
-import { MiraHead } from '../components/Mira';
-import { Brand, Link, Sponsor } from '../components/ui';
-import { MODULES, REQUIRED, WORLDS, lessonFor, moduleDone, nextItem, pathFor } from '../shared/course';
+import { Brand, LangSwitch, Link, Sponsor } from '../components/ui';
+import { COURSES, COURSE_IDS, MODULES, REQUIRED, WORLDS, courseItems, lessonOf, moduleDone, nextItem, pathFor } from '../shared/course';
 import type { PageProps } from '../main';
+import { lang, t } from '../i18n';
 
 const CTA = { lesson: 'Start the lesson', task: 'Try the task', playground: 'Open the playground' } as const;
 const LINE = {
@@ -22,22 +22,38 @@ export function Home({ me }: PageProps) {
   async function signOut() { await api.logout().catch(() => {}); location.assign('/'); }
 
   return (
+    <div class="shell">
+    <nav class="side" aria-label="Course"><div class="in">
+      <Brand />
+      <div class="links">
+        <Link to="/home" class="on">My course</Link>
+        <Link to="/talk">Talk to Mira</Link>
+        <Link to="/playground">Playground</Link>
+        <Link to="/daily">Daily challenge</Link>
+        <a href="#courses">Short courses</a>
+        <a href="#badges">Badges</a>
+        <Link to="/certificate">Certificate</Link>
+      </div>
+      <div class="foot">
+        <LangSwitch />
+        {me.sponsor.name && <div class="by"><Sponsor me={me} /></div>}
+      </div>
+    </div></nav>
     <div class="page">
-      <div class="top" style={{ justifyContent: 'space-between' }}><Brand /><Sponsor me={me} /></div>
 
       <div class="row" style={{ alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px' }}>
         <div class="col" style={{ gap: '4px' }}>
-          <h1 style={{ fontSize: '32px' }}>{me.name ? `Welcome back, ${me.name}` : 'Welcome'}</h1>
-          <p class="muted">{finished ? 'You finished the whole course.' : `${MODULES.filter((m) => moduleDone(m.id, me.done)).length} of ${MODULES.length} modules done.`}</p>
+          <h1 style={{ fontSize: '32px', paddingTop: '32px' }}>{me.name ? t('Welcome back, {name}', { name: me.name }) : 'Welcome'}</h1>
+          <p class="muted">{finished ? 'You finished the whole course.' : t('{n} of {total} modules done.', { n: MODULES.filter((m) => moduleDone(m.id, me.done)).length, total: MODULES.length })}</p>
         </div>
-        {me.streak >= 2 && <span class="pill" style={{ background: '#D7F5E6', color: 'var(--good-ink)', fontWeight: 500 }}>{me.streak}-day learning streak</span>}
+        {me.streak >= 2 && <span class="pill" style={{ background: '#D7F5E6', color: 'var(--good-ink)', fontWeight: 500 }}>{t('{n}-day learning streak', { n: me.streak })}</span>}
       </div>
 
-      <div class="card night" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: '24px', padding: '32px' }}>
-        <MiraHead size={120} />
-        <div class="col" style={{ flex: '1 1 360px', gap: '12px' }}>
-          <span class="eyebrow">{finished ? 'Course complete' : `Up next with Mira · Module ${nextModule}`}</span>
-          <h2 style={{ fontSize: '28px', lineHeight: 1.2 }}>{finished ? 'Your certificate is ready' : lessonFor(nextModule).title}</h2>
+      <div class="hero-next night">
+        <div class="pic"><img src="/mira/mira-bust.webp" alt="" /></div>
+        <div class="col" style={{ flex: '1 1 380px', gap: '14px', padding: '34px 38px', justifyContent: 'center' }}>
+          <span class="eyebrow">{finished ? 'Course complete' : t('Up next with Mira · Module {n}', { n: nextModule })}</span>
+          <h2 style={{ fontSize: '28px', lineHeight: 1.2 }}>{finished ? 'Your certificate is ready' : lessonOf(lang, nextModule).title}</h2>
           <p class="muted" style={{ maxWidth: '54ch' }}>“{finished ? 'Nicely done. Collect your certificate, and come back to the playground whenever you like.' : LINE[step]}”</p>
           <div class="row" style={{ gap: '16px', alignItems: 'center' }}>
             {finished
@@ -66,7 +82,7 @@ export function Home({ me }: PageProps) {
         </div>
 
         <div class="col" style={{ flex: '1 1 280px' }}>
-          <div class="card">
+          <div class="card" id="badges">
             <h2 style={{ fontSize: '18px' }}>Badges</h2>
             <div class="badges">
               {MODULES.map((m) => { const won = moduleDone(m.id, me.done); return <div class={`badge ${won ? 'won' : ''}`}><i>{m.id}</i>{m.badge}<span style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' }}>{won ? ', earned' : ', not yet earned'}</span></div>; })}
@@ -74,8 +90,13 @@ export function Home({ me }: PageProps) {
           </div>
           <div class="card">
             <h2 style={{ fontSize: '18px' }}>Your certificate</h2>
+            <div class="mini-cert">
+              <span>Certificate of completion</span>
+              <b>Introduction to AI</b>
+              <small>{me.name ? t('Awarded to {name}', { name: me.name }) : 'Awarded to you'}{me.sponsor.name ? `, ${t('with {name}', { name: me.sponsor.name })}` : ''}</small>
+            </div>
             <div style={{ height: '8px', borderRadius: '999px', background: '#EEF0F4', overflow: 'hidden' }}><div style={{ width: `${(doneCount / REQUIRED.length) * 100}%`, height: '100%', background: 'var(--accent)' }} /></div>
-            <p class="muted" style={{ fontSize: '14px' }}>{finished ? 'Earned. You can print it or save it as a PDF.' : `${doneCount} of ${REQUIRED.length} steps done. Finish all six modules to earn it.`}</p>
+            <p class="muted" style={{ fontSize: '14px' }}>{finished ? 'Earned. You can print it or save it as a PDF.' : t('{n} of {total} steps done. Finish all six modules to earn it.', { n: doneCount, total: REQUIRED.length })}</p>
             {finished && <Link to="/certificate" class="btn">Open certificate</Link>}
           </div>
         </div>
@@ -89,16 +110,32 @@ export function Home({ me }: PageProps) {
             ['/talk', 'Talk to Mira', 'Speak with her out loud, or practise a real conversation: a landlord, an interviewer or a customer.'],
             ['/keep', 'Something to keep', 'Make a recipe card, a poem or your own AI cheat sheet to print.'],
             ['/privacy', 'Privacy check', me.done.includes('bonus.privacy') ? 'Done. Play again any time.' : 'What is safe to paste into an AI, and what is not?'],
-          ].map(([to, t, d]) => <Link to={to} class="card extra"><b style={{ fontSize: '17px' }}>{t}</b><span class="muted" style={{ fontSize: '14px' }}>{d}</span></Link>)}
+          ].map(([to, title, text]) => <Link to={to} class="card extra"><b style={{ fontSize: '17px' }}>{title}</b><span class="muted" style={{ fontSize: '14px' }}>{text}</span></Link>)}
+        </div>
+      </div>
+
+      <div class="col" id="courses">
+        <h2 style={{ fontSize: '20px' }}>More short courses</h2>
+        <div class="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
+          {COURSE_IDS.map((id) => {
+            const steps = courseItems(id), n = steps.filter((i) => me.done.includes(i)).length;
+            return (
+              <Link to={`/course/${id}`} class="card extra">
+                <span class="eyebrow">{n === steps.length ? 'Complete' : n > 0 ? t('{n} of {total} steps', { n, total: steps.length }) : 'Three short modules'}</span>
+                <b style={{ fontSize: '18px' }}>{COURSES[id].title}</b>
+                <span class="muted" style={{ fontSize: '14px' }}>{COURSES[id].blurb}</span>
+              </Link>
+            );
+          })}
         </div>
       </div>
 
       <div class="row" style={{ gap: '12px', alignItems: 'center' }}>
-        <Link to="/playground" class="btn ghost">Playground</Link>
         <Link to="/welcome" class="btn ghost">Change my choices</Link>
         <button class="btn ghost" onClick={signOut}>Sign out on this device</button>
         <span class="muted" style={{ fontSize: '14px' }}>Your progress is saved with your access code.</span>
       </div>
+    </div>
     </div>
   );
 }

@@ -13,8 +13,16 @@
         "AI is not magic, and it is not a person. It finds patterns, and it can be wrong.",
         "Let's test your eye. I'll show you some everyday things, and you tell me. AI, or not?"
       ],
-      "ideas": ["AI learns from examples", "You already use it daily", "It can be wrong"],
-      "suggested": ["Is AI the same as a robot?", "Are you a real person?", "What does generative AI mean?"],
+      "ideas": [
+        "AI learns from examples",
+        "You already use it daily",
+        "It can be wrong"
+      ],
+      "suggested": [
+        "Is AI the same as a robot?",
+        "Are you a real person?",
+        "What does generative AI mean?"
+      ],
       "summary": "Lesson: AI is software that learns patterns from many examples rather than following hand-written rules. A calculator is not AI; a spam filter, map traffic prediction, recommendations and face unlock are. Generative AI can write, talk and make pictures. AI is not a person and can be wrong."
     },
     "2": {
@@ -29,8 +37,16 @@
         "And it only knows what it was shown. Ask about something new, and it may guess badly, yet sound sure.",
         "Your turn to be the teacher. You'll train a tiny spam detector and see what it picks up."
       ],
-      "ideas": ["Examples in, patterns out", "Bad examples, bad AI", "It only knows what it saw"],
-      "suggested": ["What is training data?", "Why does AI make mistakes?", "Can AI learn on its own?"],
+      "ideas": [
+        "Examples in, patterns out",
+        "Bad examples, bad AI",
+        "It only knows what it saw"
+      ],
+      "suggested": [
+        "What is training data?",
+        "Why does AI make mistakes?",
+        "Can AI learn on its own?"
+      ],
       "summary": "Lesson: AI learns by training on many labelled examples and adjusting itself to find patterns. More good examples give better results. Wrong or one-sided examples teach it mistakes and bias. It only knows what it was shown and can sound confident when guessing."
     },
     "3": {
@@ -45,8 +61,16 @@
         "And if the answer misses, nothing breaks. You just ask again with a little more detail.",
         "Ready to try? Let's see if you can spot the stronger prompt."
       ],
-      "ideas": ["A prompt is just your request", "Detail in, detail out", "You can always ask again"],
-      "suggested": ["What exactly is a prompt?", "Does the AI understand me like a person does?", "What if my prompt is bad?"],
+      "ideas": [
+        "A prompt is just your request",
+        "Detail in, detail out",
+        "You can always ask again"
+      ],
+      "suggested": [
+        "What exactly is a prompt?",
+        "Does the AI understand me like a person does?",
+        "What if my prompt is bad?"
+      ],
       "summary": "Lesson: a prompt is the request a person gives an AI. Vague prompts get vague answers. Adding who it is for, useful details, the format wanted and the tone gets better answers. It is normal to ask again with more detail."
     },
     "4": {
@@ -61,8 +85,16 @@
         "A good rule. Let AI do the first draft and the boring parts. You make the decisions and check the result.",
         "Let's practise choosing. I'll give you a situation, and you pick the tool that fits."
       ],
-      "ideas": ["Different tools for different jobs", "AI drafts, you decide", "Always check the result"],
-      "suggested": ["Which AI tool should I start with?", "Can AI help me with official letters?", "Do I have to pay for these tools?"],
+      "ideas": [
+        "Different tools for different jobs",
+        "AI drafts, you decide",
+        "Always check the result"
+      ],
+      "suggested": [
+        "Which AI tool should I start with?",
+        "Can AI help me with official letters?",
+        "Do I have to pay for these tools?"
+      ],
       "summary": "Lesson: everyday AI tools include chat assistants for writing, summarising and explaining; translation tools; voice assistants; image tools; and background AI such as fraud detection. Let AI draft and do routine parts, while the person decides and checks the result."
     },
     "5": {
@@ -77,8 +109,16 @@
         "With photos and videos, ask where they came from, and look for a trusted source reporting the same thing.",
         "Let's practise. For each message, tell me. Is it fine, or should you stop and check?"
       ],
-      "ideas": ["Check what matters", "Keep private things private", "Urgency is a warning sign"],
-      "suggested": ["How can I tell if a voice is fake?", "Is it safe to type my address into an AI?", "What should I do if I think it's a scam?"],
+      "ideas": [
+        "Check what matters",
+        "Keep private things private",
+        "Urgency is a warning sign"
+      ],
+      "suggested": [
+        "How can I tell if a voice is fake?",
+        "Is it safe to type my address into an AI?",
+        "What should I do if I think it's a scam?"
+      ],
       "summary": "Lesson: AI can be confidently wrong, so check important things with a second source. Do not share passwords, bank details or other people's private information with AI tools. AI can clone voices and faces and write convincing scams; warning signs are urgency, requests for money or codes, secrecy and new contact details. Slow down and call back on a known number. Check the source of photos and videos."
     },
     "6": {
@@ -93,9 +133,214 @@
         "Come back to the playground whenever you like. It stays open for you.",
         "One last challenge, and then your certificate. Show me a prompt for something you really need."
       ],
-      "ideas": ["Habits outlast tools", "Curious and a little sceptical", "Start with one small task"],
-      "suggested": ["What should I try first?", "Will AI take my job?", "How do I keep learning?"],
+      "ideas": [
+        "Habits outlast tools",
+        "Curious and a little sceptical",
+        "Start with one small task"
+      ],
+      "suggested": [
+        "What should I try first?",
+        "Will AI take my job?",
+        "How do I keep learning?"
+      ],
       "summary": "Lesson: a recap of the course. AI tools change but good habits stay: be clear, give detail, check what matters, protect private information. People do not need to be technical, only curious and a little sceptical. Start with one small real task. AI tends to change tasks within jobs rather than replace whole jobs outright."
+    }
+  },
+  "courses": {
+    "work": {
+      "1": {
+        "title": "Emails and writing, faster",
+        "lines": [
+          "Welcome back. This short course is about using AI at work, starting with the thing most of us do all day. Writing.",
+          "AI is a fast first drafter. Give it the reader, the facts and the tone, and it gives you a draft in seconds.",
+          "You stay the editor. Read every line, fix what is wrong, and make it sound like you.",
+          "It is also good at shortening. Paste a long message you wrote and ask for half the length, same meaning.",
+          "Stuck on tone? Ask for three versions. Friendly, neutral and firm. Then pick one.",
+          "Let's practise. I'll show you two ways to ask, and you choose the one a busy colleague would thank you for."
+        ],
+        "ideas": [
+          "AI drafts, you edit",
+          "Give reader, facts, tone",
+          "Ask for versions"
+        ],
+        "suggested": [
+          "Will people notice an AI wrote my email?",
+          "How do I make a draft sound like me?"
+        ],
+        "summary": "Lesson: at work, AI is a fast first drafter for emails and documents. Give it the reader, the facts and the tone. The learner stays the editor and checks every line. AI can shorten text and offer versions in different tones."
+      },
+      "2": {
+        "title": "Meetings, notes and summaries",
+        "lines": [
+          "Meetings create a lot of words. AI is good at turning them into something short.",
+          "Give it your rough notes and ask for decisions, open questions and next steps, each with a name.",
+          "Long report to read? Ask for the five main points, then ask what is missing or uncertain.",
+          "Here is the catch. A summary can leave out the one line that matters, or state something the document never said.",
+          "So use the summary to find your way, and check the original before you act on a number, a date or a promise.",
+          "Your turn. I'll show you some summaries in use, and you tell me. Trust it, or check it first?"
+        ],
+        "ideas": [
+          "Notes become actions",
+          "Summaries can miss things",
+          "Check numbers and dates"
+        ],
+        "suggested": [
+          "Can AI take notes during a meeting?",
+          "How do I know a summary is right?"
+        ],
+        "summary": "Lesson: AI turns rough meeting notes into decisions, open questions and next steps, and summarises long documents. Summaries can omit or invent details, so numbers, dates and promises must be checked against the original before acting."
+      },
+      "3": {
+        "title": "Working safely with AI at work",
+        "lines": [
+          "At work, the information is often not yours to share. It belongs to your employer, your customers or your colleagues.",
+          "Before you paste anything into an AI tool, ask one question. Would I be allowed to email this to someone outside the company?",
+          "Customer names, salaries, contracts and passwords stay out. Remove the details, or describe the situation in general words.",
+          "Use the tools your employer has approved. If there is a policy, follow it. If you are not sure, ask.",
+          "You are responsible for what you send, even if an AI wrote it. Your name is on it.",
+          "Last task. I'll show you things people paste into AI at work, and you decide. Fine to share, or keep it out?"
+        ],
+        "ideas": [
+          "Not everything is yours to share",
+          "Use approved tools",
+          "Your name is on it"
+        ],
+        "suggested": [
+          "What if my company has no AI policy?",
+          "Is it safe to paste a customer email?"
+        ],
+        "summary": "Lesson: work information often belongs to the employer, customers or colleagues. Before pasting into an AI tool, ask whether it could be emailed outside the company. Keep out customer details, salaries, contracts and passwords. Use approved tools and follow policy. The sender stays responsible for the result."
+      }
+    },
+    "parents": {
+      "1": {
+        "title": "What your child is already using",
+        "lines": [
+          "Hello again. This short course is for parents, grandparents and anyone who looks after children.",
+          "Children meet AI earlier than most adults think. In video apps, in games, in homework helpers and in chatbots.",
+          "Video and music apps use AI to decide what plays next. That is why it can be so hard to stop watching.",
+          "Chatbots can answer questions, write stories and even act like a friend. They sound sure, and they can be wrong.",
+          "You do not need to be an expert. Being curious, and asking your child to show you, goes a long way.",
+          "Let's start with a quick look. I'll name some things children use, and you tell me. Is AI behind it?"
+        ],
+        "ideas": [
+          "Children meet AI early",
+          "Apps choose what plays next",
+          "Ask them to show you"
+        ],
+        "suggested": [
+          "At what age can children use chatbots?",
+          "Is AI in games dangerous?"
+        ],
+        "summary": "Lesson: children meet AI early, in video and music apps that choose what plays next, in games, homework helpers and chatbots. Chatbots sound sure and can be wrong. Parents do not need to be experts; curiosity and asking the child to show them helps."
+      },
+      "2": {
+        "title": "Homework: helper or shortcut?",
+        "lines": [
+          "AI can be a patient tutor. It can explain fractions five different ways and never gets tired.",
+          "It can also do the whole essay in ten seconds. Then your child learns nothing, and the teacher usually notices.",
+          "A simple family rule helps. AI may explain, quiz and check. It may not do the work for you.",
+          "Good prompts for children sound like this. Explain it to me like I am ten. Give me a hint, not the answer. Test me with five questions.",
+          "Check what the school allows. Many schools now have their own rules about AI.",
+          "Now you decide. I'll describe how a child uses AI for school, and you tell me. Does it help learning, or does it do the work?"
+        ],
+        "ideas": [
+          "Tutor, not ghostwriter",
+          "Explain, quiz, check",
+          "Know the school's rules"
+        ],
+        "suggested": [
+          "How can I tell if AI wrote my child's homework?",
+          "Which prompts are good for studying?"
+        ],
+        "summary": "Lesson: AI can be a patient tutor that explains, quizzes and checks, but it can also do the whole task so the child learns nothing. A family rule: AI may explain, quiz and check, not do the work. Useful prompts ask for hints, simple explanations and practice questions. Check the school's rules."
+      },
+      "3": {
+        "title": "Family rules and staying safe",
+        "lines": [
+          "Three things keep children safer with AI. Privacy, honesty about what is real, and talking to you.",
+          "Privacy first. No full name, address, school or photos in a chatbot. Teach it like not talking to strangers.",
+          "Next, what is real. Pictures, voices and videos can be made by AI. Teach your child to ask, who made this, and how do we know?",
+          "A chatbot is not a friend or a doctor. If something it says feels strange or upsetting, your child should come to you.",
+          "Agree on rules together and write them down. Children keep rules they helped to make.",
+          "Final task. I'll show you some moments from family life, and you choose. Fine, or time for a talk?"
+        ],
+        "ideas": [
+          "No personal details",
+          "Ask: who made this?",
+          "Make the rules together"
+        ],
+        "suggested": [
+          "How do I talk to my child about deepfakes?",
+          "Should I check my child's chats?"
+        ],
+        "summary": "Lesson: three things keep children safer with AI: privacy (no name, address, school or photos in a chatbot), knowing that pictures, voices and videos can be AI-made, and talking to a parent when something feels strange. A chatbot is not a friend or doctor. Families should agree on written rules together."
+      }
+    },
+    "business": {
+      "1": {
+        "title": "Marketing and posts in minutes",
+        "lines": [
+          "Welcome. This short course is for small business owners, and we start with the job that never ends. Marketing.",
+          "AI can draft a social post, a product description or a newsletter in seconds, if you tell it enough.",
+          "Tell it what you sell, who buys it, what makes you different, and where the text will appear.",
+          "Ask for five options, pick the best, and rewrite it in your own voice. Customers can tell when a shop sounds like everyone else.",
+          "Never let it invent facts. Prices, opening hours, ingredients and offers must come from you.",
+          "Let's try it. I'll show you two prompts for the same post, and you pick the one that would sell more."
+        ],
+        "ideas": [
+          "Tell it who buys from you",
+          "Ask for five options",
+          "Facts come from you"
+        ],
+        "suggested": [
+          "Can AI make pictures for my shop?",
+          "How often should I post?"
+        ],
+        "summary": "Lesson: AI drafts posts, product descriptions and newsletters quickly when told what the business sells, who buys, what makes it different and where the text appears. Ask for several options and rewrite in your own voice. Facts such as prices, hours and offers must come from the owner."
+      },
+      "2": {
+        "title": "Customers: replies, reviews and questions",
+        "lines": [
+          "Customers expect fast answers. AI can help you reply well, even at the end of a long day.",
+          "For a complaint, paste the message without the customer's name and ask for a calm, short reply that says sorry and offers a next step.",
+          "For reviews, ask for a thank-you that mentions what the customer liked. For a bad review, ask for a reply that is polite and takes it offline.",
+          "Do customers keep asking the same things? Give AI your answers and let it write a clear list of questions and answers for your website.",
+          "Read every reply before it goes out. One wrong promise costs more than five minutes of checking.",
+          "Your turn. I'll show you some AI drafts, and you decide. Send it, or fix it first?"
+        ],
+        "ideas": [
+          "Fast, calm replies",
+          "Answer every review",
+          "Read before you send"
+        ],
+        "suggested": [
+          "Should I tell customers I use AI?",
+          "Can a chatbot answer my customers for me?"
+        ],
+        "summary": "Lesson: AI helps small businesses reply to complaints, reviews and common questions quickly and calmly. Remove customer names before pasting. AI can turn the owner's answers into an FAQ. Every reply must be read before sending, because a wrong promise is costly."
+      },
+      "3": {
+        "title": "Admin, money and what stays human",
+        "lines": [
+          "AI can lighten the paperwork. It can explain a contract in plain words, draft an invoice reminder, or turn a price list into a table.",
+          "It can help you think. Ask for the pros and cons of a decision, or the questions to ask a supplier.",
+          "But some things stay with you or a professional. Tax returns, legal agreements, hiring and firing.",
+          "And some things stay out completely. Bank details, customer lists and passwords do not go into a chatbot.",
+          "A good habit is to treat AI like a clever new assistant. Useful from day one, and always checked.",
+          "Final task. I'll name some jobs in a small business, and you sort them. Good job for AI, or keep it human?"
+        ],
+        "ideas": [
+          "AI explains and drafts",
+          "Experts for tax and law",
+          "Customer data stays out"
+        ],
+        "suggested": [
+          "Can AI do my bookkeeping?",
+          "Which AI tools are free for a small shop?"
+        ],
+        "summary": "Lesson: AI can explain contracts in plain words, draft reminders, build tables and help weigh decisions. Tax returns, legal agreements and hiring decisions stay with the owner or a professional. Bank details, customer lists and passwords never go into a chatbot. Treat AI like a clever new assistant who is always checked."
+      }
     }
   }
 }

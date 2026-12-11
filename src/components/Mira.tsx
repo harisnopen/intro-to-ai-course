@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { MiraScene } from './mira-scene';
 
+// The sponsor's logo, worn by every Mira on the page. Set once the learner is known.
+let badge: string | null = null;
+const scenes = new Set<MiraScene>();
+export function setMiraBadge(url: string | null) { if (url === badge) return; badge = url; scenes.forEach((s) => void s.setBadge(url)); }
+
 export interface MiraHandle { kick(amount?: number): void; level(v: number): void; hop(): void; setSpeaking(on: boolean): void }
 
 /**
@@ -18,10 +23,11 @@ export function MiraStage(props: { handle?: (h: MiraHandle) => void; status?: st
     import('./mira-scene').then(({ MiraScene }) => {
       if (gone || !host.current || !canvas.current) return;
       try { scene = new MiraScene(host.current, canvas.current, props.closeup); } catch { return; }
+      scenes.add(scene); if (badge) void scene.setBadge(badge);
       scene.ready.then(() => { if (!gone) setLive(true); }).catch(() => {});
       props.handle?.({ kick: (a) => scene!.kick(a), level: (v) => scene!.level(v), hop: () => scene!.hop(), setSpeaking: (on) => { scene!.speaking = on; if (!on) scene!.level(0); } });
     }).catch(() => {});
-    return () => { gone = true; scene?.dispose(); };
+    return () => { gone = true; if (scene) scenes.delete(scene); scene?.dispose(); };
   }, []);
 
   return (

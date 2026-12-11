@@ -87,16 +87,16 @@ admin.use('*', async (c, next) => {
 
 admin.get('/sponsors', async (c) => {
   const rows = await c.env.DB.prepare(
-    `SELECT s.id, s.name, s.logo_url, s.dashboard_token, s.welcome,
+    `SELECT s.id, s.name, s.logo_url, s.dashboard_token, s.welcome, s.email,
        (SELECT count(*) FROM codes c WHERE c.sponsor_id = s.id) AS codes,
        (SELECT count(*) FROM codes c WHERE c.sponsor_id = s.id AND c.redeemed_at IS NOT NULL) AS redeemed,
        (SELECT count(*) FROM (SELECT p.learner_id FROM progress p JOIN learners l ON l.id = p.learner_id WHERE l.sponsor_id = s.id AND p.item IN (${REQUIRED.map((i) => `'${i}'`).join(',')}) GROUP BY p.learner_id HAVING count(*) = ${REQUIRED.length})) AS completed
      FROM sponsors s ORDER BY s.created_at DESC`,
-  ).all<{ id: string; name: string; logo_url: string | null; dashboard_token: string; welcome: string | null; codes: number; redeemed: number; completed: number }>();
-  return c.json({ sponsors: rows.results.map((r) => ({ id: r.id, name: r.name, logoUrl: r.logo_url, dashboardToken: r.dashboard_token, welcome: r.welcome, codes: r.codes, redeemed: r.redeemed, completed: r.completed })) });
+  ).all<{ id: string; name: string; logo_url: string | null; dashboard_token: string; welcome: string | null; email: string | null; codes: number; redeemed: number; completed: number }>();
+  return c.json({ sponsors: rows.results.map((r) => ({ id: r.id, name: r.name, logoUrl: r.logo_url, dashboardToken: r.dashboard_token, welcome: r.welcome, email: r.email, codes: r.codes, redeemed: r.redeemed, completed: r.completed })) });
 });
 
-const cleanLogo = (v: unknown) => { const s = String(v ?? '').trim(); return /^https:\/\/\S{4,500}$/.test(s) ? s : null; };
+const cleanLogo = (v: unknown) => { const s = String(v ?? '').trim(); return /^https:\/\/\S{4,500}$/.test(s) || /^\/sponsors\/[\w.-]{1,80}$/.test(s) ? s : null; };
 
 admin.post('/sponsors', async (c) => {
   const body = await c.req.json<{ name?: string; logoUrl?: string }>().catch(() => ({} as { name?: string; logoUrl?: string }));
@@ -109,11 +109,15 @@ admin.post('/sponsors', async (c) => {
 });
 
 admin.put('/sponsors/:id', async (c) => {
-  const body = await c.req.json<{ name?: string; logoUrl?: string; welcome?: string }>().catch(() => ({} as { name?: string; logoUrl?: string; welcome?: string }));
+  const body = await c.req.json<{ name?: string; logoUrl?: string; welcome?: string; email?: string }>().catch(() => ({} as { name?: string; logoUrl?: string; welcome?: string; email?: string }));
   const name = String(body.name ?? '').trim().slice(0, 80);
   if (!name) return c.json({ error: 'Give the sponsor a name.' }, 400);
   const welcome = String(body.welcome ?? '').trim().slice(0, 300) || null;   // short: Mira says it out loud
-  const r = await c.env.DB.prepare('UPDATE sponsors SET name = ?, logo_url = ?, welcome = ? WHERE id = ?').bind(name, cleanLogo(body.logoUrl), welcome, c.req.param('id')).run();
+  // the address their sign-in link is sent to; one sponsor per address
+  const email = String(body.email ?? '').trim().toLowerCase().slice(0, 160) || null;
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return c.json({ error: 'That email address does not look right.' }, 400);
+  if (email && await c.env.DB.prepare('SELECT 1 FROM sponsors WHERE email = ? AND id <> ?').bind(email, c.req.param('id')).first()) return c.json({ error: 'Another sponsor already uses that email address.' }, 400);
+  const r = await c.env.DB.prepare('UPDATE sponsors SET name = ?, logo_url = ?, welcome = ?, email = ? WHERE id = ?').bind(name, cleanLogo(body.logoUrl), welcome, email, c.req.param('id')).run();
   return r.meta.changes ? c.json({ ok: true }) : c.json({ error: 'Sponsor not found.' }, 404);
 });
 

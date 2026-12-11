@@ -1,4 +1,5 @@
 // Pages anyone can open without a code: the page for companies and the certificate check.
+import { locale, t } from '../i18n';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../api';
 import { MiraStage, type MiraHandle } from '../components/Mira';
@@ -92,21 +93,21 @@ export function Companies() {
   );
 }
 
-const longDate = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+const longDate = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
 
-export function Verify({ id }: { id: string }) {
+export function Verify({ id, course }: { id: string; course?: string }) {
   const [state, setState] = useState<'loading' | 'bad' | Awaited<ReturnType<typeof api.verify>>>('loading');
-  useEffect(() => { api.verify(id).then(setState).catch(() => setState('bad')); }, [id]);
+  useEffect(() => { api.verify(id, course).then(setState).catch(() => setState('bad')); }, [id, course]);
   return (
     <div class="page narrow">
       <div class="top"><Brand /></div>
       {state === 'loading' ? <div aria-busy="true" /> : state === 'bad'
-        ? <div class="card"><h1 style={{ fontSize: '24px' }}>We can't confirm this certificate</h1><p class="muted">The number {id.toUpperCase()} does not match a completed course. Check the number printed on the certificate.</p></div>
+        ? <div class="card"><h1 style={{ fontSize: '24px' }}>We can't confirm this certificate</h1><p class="muted">{t('The number {id} does not match a completed course. Check the number printed on the certificate.', { id: id.toUpperCase() })}</p></div>
         : <div class="card" style={{ gap: '10px' }}>
             <span class="pill" style={{ alignSelf: 'flex-start', background: '#D7F5E6', color: 'var(--good-ink)', fontWeight: 600 }}>Certificate confirmed</span>
-            <h1 style={{ fontSize: '28px' }}>{state.name || 'A learner'} completed {state.course}</h1>
-            <p class="muted">Completed on {longDate(state.finishedOn)}{state.sponsor ? `, made possible by ${state.sponsor}` : ''}. Certificate {state.certificateId}.</p>
-            <p style={{ color: '#333C52' }}>Six modules covering what AI is, how it learns, how to write prompts, everyday uses, and how to stay safe.</p>
+            <h1 style={{ fontSize: '28px' }}>{t('{name} completed {course}', { name: state.name || t('A learner'), course: t(state.course) })}</h1>
+            <p class="muted">{t('Completed on {date}', { date: longDate(state.finishedOn) })}{state.sponsor ? `, ${t('made possible by {name}', { name: state.sponsor })}` : ''}. {t('Certificate {id}', { id: state.certificateId })}.</p>
+            <p style={{ color: '#333C52' }}>{state.about}</p>
           </div>}
     </div>
   );

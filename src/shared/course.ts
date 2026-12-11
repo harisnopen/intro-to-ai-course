@@ -2,14 +2,20 @@
 // Mira's spoken lines live in lessons.json so the recording script can read them too.
 // All of this is draft copy: replace it with the real syllabus.
 import lessons from './lessons.json';
+import lessonsEl from './lessons.el.json';
+
+export type Lang = 'en' | 'el';
 
 export type Step = 'lesson' | 'task' | 'playground';
 export type ModuleId = 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface Lesson { title: string; lines: string[]; ideas: string[]; suggested: string[]; summary: string }
-export const HELLO: string = lessons.hello;
-export const LESSONS = lessons.modules as Record<string, Lesson>;
-export const lessonFor = (id: number): Lesson => LESSONS[String(id)] ?? LESSONS['3'];
+type LessonFile = { hello: string; modules: Record<string, Lesson>; courses: Record<string, Record<string, Lesson>> };
+const FILES: Record<Lang, LessonFile> = { en: lessons, el: lessonsEl };
+export const helloOf = (lang: Lang): string => FILES[lang].hello;
+/** A lesson of the main course, or of one of the short extra courses. */
+export const lessonOf = (lang: Lang, id: number, course?: CourseId | null): Lesson =>
+  (course ? FILES[lang].courses[course]?.[String(id)] : FILES[lang].modules[String(id)]) ?? FILES[lang].modules['3'];
 
 export const MODULES: { id: ModuleId; title: string; meta: string; steps: Step[]; badge: string }[] = [
   { id: 1, title: 'What AI actually is', meta: 'With Mira · Task: AI or not?', steps: ['lesson', 'task'], badge: 'First spark' },
@@ -150,13 +156,15 @@ export interface Me {
   certificateId: string;
   /** Whether the end-of-course survey has been answered. */
   feedbackGiven: boolean;
+  /** The short extra courses: the date each was finished, or null. */
+  courses: Record<CourseId, string | null>;
 }
 
 export const MAX_PROMPT_CHARS = 600;
 
 // ---- extras outside the six modules ----
 /** Progress ids that are not part of the certificate: bonus activities and daily challenges. */
-export const EXTRA_ITEM = /^(bonus\.(privacy|roleplay|keep)|daily\.\d{4}-\d{2}-\d{2})$/;
+export const EXTRA_ITEM = /^(bonus\.(privacy|roleplay|keep)|daily\.\d{4}-\d{2}-\d{2}|(work|parents|business)\.[1-3]\.(lesson|task))$/;
 
 export const PRIVACY_TASK: Extract<TaskDef, { kind: 'choose' }> = {
   kind: 'choose', title: 'Safe to paste, or keep it out?', wrapUp: 'If it could unlock an account, identify someone, or embarrass a person, keep it out or remove the details first.',
@@ -171,9 +179,9 @@ export const PRIVACY_TASK: Extract<TaskDef, { kind: 'choose' }> = {
 };
 
 export const ROLEPLAYS = {
-  landlord: { label: 'A landlord', you: 'a tenant', scene: 'Your heating has been broken for three days and you need a repair date.', opening: 'Hello, this is your landlord speaking. You wanted to talk about the flat?', persona: 'You are a busy but reasonable landlord. The tenant’s heating is broken. You are a little defensive at first, ask for details, and agree to a repair date if the tenant is clear and polite.' },
-  interviewer: { label: 'A job interviewer', you: 'the candidate', scene: 'You are interviewing for a customer service job at a bank.', opening: 'Thanks for coming in. To start, could you tell me a little about yourself?', persona: 'You are a friendly, professional interviewer hiring for a customer service role at a bank. Ask one question at a time about experience, handling difficult customers and motivation. Give brief, natural reactions.' },
-  customer: { label: 'An unhappy customer', you: 'the shop owner', scene: 'A customer’s order arrived a week late and they want to complain.', opening: 'I ordered a birthday present from your shop and it arrived a week late. I am really not happy.', persona: 'You are an annoyed customer whose order arrived a week late. You calm down if the shop owner apologises sincerely and offers something concrete, and you stay annoyed if they make excuses.' },
+  landlord: { label: 'A landlord', you: 'a tenant', plays: 'Mira plays a landlord', youAre: 'You are a tenant', as: 'Mira as a landlord', scene: 'Your heating has been broken for three days and you need a repair date.', opening: 'Hello, this is your landlord speaking. You wanted to talk about the flat?', persona: 'You are a busy but reasonable landlord. The tenant’s heating is broken. You are a little defensive at first, ask for details, and agree to a repair date if the tenant is clear and polite.' },
+  interviewer: { label: 'A job interviewer', you: 'the candidate', plays: 'Mira plays a job interviewer', youAre: 'You are the candidate', as: 'Mira as a job interviewer', scene: 'You are interviewing for a customer service job at a bank.', opening: 'Thanks for coming in. To start, could you tell me a little about yourself?', persona: 'You are a friendly, professional interviewer hiring for a customer service role at a bank. Ask one question at a time about experience, handling difficult customers and motivation. Give brief, natural reactions.' },
+  customer: { label: 'An unhappy customer', you: 'the shop owner', plays: 'Mira plays an unhappy customer', youAre: 'You are the shop owner', as: 'Mira as an unhappy customer', scene: 'A customer’s order arrived a week late and they want to complain.', opening: 'I ordered a birthday present from your shop and it arrived a week late. I am really not happy.', persona: 'You are an annoyed customer whose order arrived a week late. You calm down if the shop owner apologises sincerely and offers something concrete, and you stay annoyed if they make excuses.' },
 } as const;
 export type RoleplayId = keyof typeof ROLEPLAYS;
 
@@ -202,3 +210,100 @@ export const KEEPSAKES = {
   sheet: { label: 'My AI cheat sheet', ask: 'What do you most want to use AI for?', placeholder: 'Writing emails at work and planning family meals', build: (t: string) => `Write a personal one-page AI cheat sheet for someone who wants to use AI for: ${t}. Give a title on the first line, then five short tips, each with one example prompt they could copy. Keep it under 170 words. Plain text only.` },
 } as const;
 export type KeepsakeId = keyof typeof KEEPSAKES;
+
+// ---- short extra courses: three modules each, a lesson and a task per module ----
+type Choose = Extract<TaskDef, { kind: 'choose' }>;
+export interface ExtraCourse { title: string; blurb: string; about: string; modules: { badge: string; task: Choose }[] }
+
+const SEND_OR_FIX = ['Send it', 'Fix it first'];
+const TRUST_OR_CHECK = ['Fine to use', 'Check the original first'];
+const SHARE_OR_KEEP = ['Fine to share', 'Keep it out'];
+const HELPS_OR_DOES = ['Helps learning', 'Does the work'];
+const FINE_OR_TALK = ['Fine', 'Time for a talk'];
+const AI_OR_HUMAN = ['Good job for AI', 'Keep it human'];
+
+export const COURSES = {
+  work: {
+    title: 'AI at work', blurb: 'Emails, meetings and summaries, and what never to paste into an AI tool.',
+    about: 'Three modules on writing faster, turning meetings into actions, and using AI safely with work information.',
+    modules: [
+      { badge: 'Fast drafter', task: { kind: 'choose', title: 'Which would you send to the AI?', big: true, goodLabel: 'Stronger prompt', badLabel: 'Too vague', wrapUp: 'Name the reader, give the facts and set the tone. Then edit the draft yourself.', rounds: [
+        { ask: 'You need to tell a client their delivery is one week late.', options: ['Write an email about a delay', 'Write a short, apologetic email to a long-term client: their delivery moves from 3 to 10 March because of a supplier problem. Offer a call'], good: 1, why: 'The second prompt gives the reader, the facts, the tone and the next step.' },
+        { ask: 'Your own update to the team is far too long.', options: ['Shorten this to five lines for busy colleagues and keep every date and name', 'Make this better'], good: 0, why: '“Better” could mean anything. The first prompt says how long, for whom, and what must survive.' },
+        { ask: 'You must say no to a request from another department.', options: ['Say no to this', 'Give me three polite ways to decline this request: one friendly, one neutral, one firm'], good: 1, why: 'Asking for versions lets you choose the tone that fits the relationship.' },
+        { ask: 'You are writing a job advert for a new assistant.', options: ['Write a job advert for an office assistant: part-time, 20 hours, must speak English, friendly small team. Under 150 words', 'Write a job advert'], good: 0, why: 'Specific facts and a length limit give you something you can almost post.' },
+      ] } },
+      { badge: 'Meeting tamer', task: { kind: 'choose', title: 'Fine to use, or check first?', wrapUp: 'Summaries are for finding your way. Numbers, dates and promises get checked against the original.', rounds: [
+        { ask: 'An AI summary of your own meeting notes lists three next steps you remember agreeing.', options: TRUST_OR_CHECK, good: 0, why: 'You were there and it matches what you remember. A quick read is enough.' },
+        { ask: 'A summary of a 40-page contract says “payment within 60 days”. You are about to confirm this to a supplier.', options: TRUST_OR_CHECK, good: 1, why: 'A payment term is exactly the kind of detail a summary can get wrong. Find the clause and read it.' },
+        { ask: 'You ask AI for the main themes of a long customer survey to prepare for a brainstorm.', options: TRUST_OR_CHECK, good: 0, why: 'For a first overview, themes are fine. Nothing depends on an exact figure yet.' },
+        { ask: 'The summary of a report you did not read says sales grew 18%. You want to put that on a slide for your director.', options: TRUST_OR_CHECK, good: 1, why: 'A number with your name next to it needs the source. Open the report and find the figure.' },
+      ] } },
+      { badge: 'Safe pair of hands', task: { kind: 'choose', title: 'Fine to share, or keep it out?', wrapUp: 'If you could not email it outside the company, do not paste it into an AI tool.', rounds: [
+        { ask: 'You want a clearer wording.', item: { kind: 'Your own draft', text: 'An announcement of the summer party, with the date and the place.' }, options: SHARE_OR_KEEP, good: 0, why: 'Nothing confidential, and it is going to everyone anyway.' },
+        { ask: 'You want help replying.', item: { kind: 'A customer email', text: 'A complaint with the customer’s full name, address and order history.' }, options: SHARE_OR_KEEP, good: 1, why: 'Personal data of a customer. Remove the name and details, or describe the complaint in your own words.' },
+        { ask: 'You want a formula explained.', item: { kind: 'A spreadsheet', text: 'The salary list of your department.' }, options: SHARE_OR_KEEP, good: 1, why: 'Salaries are confidential. Ask about the formula with made-up numbers instead.' },
+        { ask: 'You want ideas for a presentation.', item: { kind: 'A public web page', text: 'The “About us” text from your company’s own website.' }, options: SHARE_OR_KEEP, good: 0, why: 'It is already public. Public information is fine to use.' },
+        { ask: 'A system will not let you in.', item: { kind: 'A login', text: 'Your work username and password, to ask what is wrong.' }, options: SHARE_OR_KEEP, good: 1, why: 'A password never goes anywhere except the login screen. Call IT support.' },
+      ] } },
+    ],
+  },
+  parents: {
+    title: 'AI for parents', blurb: 'What children already use, homework with AI, and family rules that work.',
+    about: 'Three modules on the AI children meet every day, how to use it for learning, and how to stay safe as a family.',
+    modules: [
+      { badge: 'Curious parent', task: { kind: 'choose', title: 'Is AI behind it?', wrapUp: 'If it learns from what your child does and adapts, AI is at work.', rounds: [
+        { ask: 'A video app that always has one more clip your child will like.', options: AI_OR_NOT, good: 0, why: 'It learns from every tap and swipe what keeps your child watching.' },
+        { ask: 'A bedside alarm clock that rings at 7.', options: AI_OR_NOT, good: 1, why: 'One fixed rule, no learning.' },
+        { ask: 'A homework app that reads a photo of a maths problem and explains the steps.', options: AI_OR_NOT, good: 0, why: 'It learned to read handwriting and solve problems from huge numbers of examples.' },
+        { ask: 'A photo filter that gives your child cat ears that follow their face.', options: AI_OR_NOT, good: 0, why: 'Finding and following a face is something the app learned from many faces.' },
+        { ask: 'A pocket calculator in the school bag.', options: AI_OR_NOT, good: 1, why: 'It follows fixed rules of arithmetic.' },
+      ] } },
+      { badge: 'Homework coach', task: { kind: 'choose', title: 'Helps learning, or does the work?', wrapUp: 'Explain, quiz and check are fine. Handing in what the AI wrote is not learning.', rounds: [
+        { ask: 'Your daughter asks a chatbot to explain photosynthesis “like I am ten”.', options: HELPS_OR_DOES, good: 0, why: 'She is asking to understand. That is a tutor, not a shortcut.' },
+        { ask: 'Your son pastes the essay question and hands in what comes out.', options: HELPS_OR_DOES, good: 1, why: 'He practised nothing, and the words are not his.' },
+        { ask: 'Before a test, your child asks for ten practice questions on the chapter.', options: HELPS_OR_DOES, good: 0, why: 'Being quizzed is one of the best ways to remember.' },
+        { ask: 'Your child writes a story, then asks AI to point out spelling mistakes without fixing them.', options: HELPS_OR_DOES, good: 0, why: 'The work is theirs, and they still have to correct it themselves.' },
+        { ask: 'Your child asks AI for the answers to the maths worksheet and copies them.', options: HELPS_OR_DOES, good: 1, why: 'Asking for a hint on one problem would help. Copying answers does not.' },
+      ] } },
+      { badge: 'Family guide', task: { kind: 'choose', title: 'Fine, or time for a talk?', wrapUp: 'No personal details, question what is real, and come to you when something feels wrong.', rounds: [
+        { ask: 'Your child asks a chatbot for ideas for a birthday party game.', options: FINE_OR_TALK, good: 0, why: 'A harmless, creative question with nothing private in it.' },
+        { ask: 'Your child tells a chatbot their full name, school and what time they walk home.', options: FINE_OR_TALK, good: 1, why: 'Those details should never be typed into a chatbot. Explain why, calmly.' },
+        { ask: 'A shocking video of a celebrity is going round the class chat and your child believes it.', options: FINE_OR_TALK, good: 1, why: 'A good moment to ask together: who made this, and how do we know it is real?' },
+        { ask: 'Your teenager says a chatbot “understands me better than anyone”.', options: FINE_OR_TALK, good: 1, why: 'A chatbot is not a friend. Listen first, and stay interested in what they talk about.' },
+        { ask: 'Your child uses AI to turn a holiday photo of the dog into a cartoon.', options: FINE_OR_TALK, good: 0, why: 'Playful and harmless. Photos of other people are a different matter.' },
+      ] } },
+    ],
+  },
+  business: {
+    title: 'AI for small business', blurb: 'Marketing, customer replies and paperwork, with you in charge.',
+    about: 'Three modules on posts and descriptions, answering customers, and the admin jobs AI can and cannot take off your hands.',
+    modules: [
+      { badge: 'Sharp marketer', task: { kind: 'choose', title: 'Which prompt sells more?', big: true, goodLabel: 'Stronger prompt', badLabel: 'Too vague', wrapUp: 'Say what you sell, who buys it, what makes you different and where the text will appear.', rounds: [
+        { ask: 'You run a bakery and want a post for Saturday.', options: ['Write a post for my bakery', 'Write a short Instagram post for a family bakery: fresh cinnamon buns every Saturday from 8, they sell out by noon. Warm and a little funny'], good: 1, why: 'Product, time, urgency, tone and platform. The AI has everything it needs.' },
+        { ask: 'You need a description for a handmade leather wallet.', options: ['Describe a handmade wallet for my online shop: vegetable-tanned leather, six card slots, made in our workshop, for people who buy things to last. 60 words', 'Describe a wallet'], good: 0, why: 'Real details and a clear buyer turn a generic text into yours.' },
+        { ask: 'You want to announce a 10% offer to regular customers.', options: ['Write an offer email', 'Write three subject lines and a five-line email for regular customers of a hair salon: 10% off colour treatments in November, book by phone or online'], good: 1, why: 'Asking for options, with the exact offer and how to book, gives you something to choose from.' },
+      ] } },
+      { badge: 'Customer whisperer', task: { kind: 'choose', title: 'Send it, or fix it first?', wrapUp: 'Check facts, promises and tone on every draft. Then send it under your own name.', rounds: [
+        { ask: 'A customer complains about a late order. The AI draft reads:', item: { kind: 'AI draft', text: 'We are sorry your order arrived late. That is not the service we want to give. We have refunded your delivery fee and your next order ships free.' }, options: SEND_OR_FIX, good: 1, why: 'It promises a refund and free shipping. Only send that if you have really decided to give both.' },
+        { ask: 'A customer left a five-star review about your friendly staff. The AI draft reads:', item: { kind: 'AI draft', text: 'Thank you so much! We will pass your kind words on to the team. See you again soon.' }, options: SEND_OR_FIX, good: 0, why: 'Short, warm and true. Nothing to check.' },
+        { ask: 'Someone asks about your opening hours on Sunday. The AI draft reads:', item: { kind: 'AI draft', text: 'We are open every Sunday from 10 to 4.' }, options: SEND_OR_FIX, good: 1, why: 'Where did it get the hours? AI may invent facts. Check against your real opening times.' },
+        { ask: 'A customer wrote an angry one-star review. The AI draft reads:', item: { kind: 'AI draft', text: 'We are sorry you had a bad experience. We would like to put it right. Please call us or write to us so we can look into it.' }, options: SEND_OR_FIX, good: 0, why: 'Polite, no excuses, and it moves the conversation out of public view.' },
+      ] } },
+      { badge: 'Boss of the bots', task: { kind: 'choose', title: 'Good job for AI, or keep it human?', wrapUp: 'AI explains, drafts and organises. Decisions about money, law and people stay with you and your advisers.', rounds: [
+        { ask: 'Turning your handwritten price list into a tidy table.', options: AI_OR_HUMAN, good: 0, why: 'A perfect small job. Check the prices afterwards.' },
+        { ask: 'Filing your annual tax return.', options: AI_OR_HUMAN, good: 1, why: 'AI can explain a term, but the return belongs with you and your accountant.' },
+        { ask: 'Drafting a polite reminder for an unpaid invoice.', options: AI_OR_HUMAN, good: 0, why: 'A routine text. Add the invoice number and amount yourself.' },
+        { ask: 'Deciding which of two job applicants to hire.', options: AI_OR_HUMAN, good: 1, why: 'A decision about a person is yours. AI can help you prepare interview questions.' },
+        { ask: 'Explaining a clause in a rental contract in plain words.', options: AI_OR_HUMAN, good: 0, why: 'A good use, as long as a professional checks anything you are about to sign.' },
+        { ask: 'Uploading your full customer list to ask for marketing ideas.', options: AI_OR_HUMAN, good: 1, why: 'Customer data stays out. Describe your typical customer instead.' },
+      ] } },
+    ],
+  },
+} satisfies Record<string, ExtraCourse>;
+export type CourseId = keyof typeof COURSES;
+export const COURSE_IDS = Object.keys(COURSES) as CourseId[];
+/** Every step of an extra course, in order. */
+export const courseItems = (id: CourseId): string[] => COURSES[id].modules.flatMap((_, i) => [`${id}.${i + 1}.lesson`, `${id}.${i + 1}.task`]);
+export const coursePath = (item: string) => { const [c, n, step] = item.split('.'); return `/course/${c}/${step}/${n}`; };
+export const isCourse = (x: string | undefined): x is CourseId => Boolean(x) && x! in COURSES;

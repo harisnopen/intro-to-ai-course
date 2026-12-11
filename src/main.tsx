@@ -17,6 +17,10 @@ import { Report, Poster } from './pages/SponsorPrint';
 import { Companies, Verify } from './pages/Public';
 import { Daily, Keep } from './pages/Extras';
 import { Talk } from './pages/Talk';
+import { setMiraBadge } from './components/Mira';
+import { Course } from './pages/Course';
+import { SponsorEnter, SponsorLogin } from './pages/SponsorLogin';
+import { isCourse } from './shared/course';
 
 export interface PageProps { me: Me; setMe: (me: Me) => void }
 
@@ -36,18 +40,22 @@ function App() {
     if (me && path === '/') go(me.prefs.world ? '/home' : '/welcome', true);
   }, [me, path]);
 
+  // Mira wears the sponsor's logo wherever she appears
+  useEffect(() => { const logo = me?.sponsor.logoUrl; setMiraBadge(logo ? (logo.startsWith('/') ? logo : '/api/sponsor-logo') : null); }, [me?.sponsor.logoUrl]);
+
   if (me === undefined) return <div class="page" aria-busy="true" />;
   if (!me) return <Landing onIn={setMe} />;
   const p: PageProps = { me, setMe };
   // /lesson/4 and /task/4; plain /lesson and /task mean Module 3, as in the first version of the site
-  const [, page, arg] = path.split('/');
+  const [, page, arg, sub, num] = path.split('/');
+  if (page === 'course' && isCourse(arg)) return <Course {...p} course={arg} page={sub} n={Number(num)} />;
   const module = Math.min(6, Math.max(1, Number(arg) || 3));
   switch (page) {
     case 'welcome': return <Personalise {...p} />;
     case 'lesson': return <Lesson key={module} {...p} module={module} />;
     case 'task': return <Task {...p} module={module} />;
     case 'playground': return <Playground {...p} />;
-    case 'certificate': return <Certificate {...p} />;
+    case 'certificate': return <Certificate key="main" {...p} />;
     case 'talk': case 'roleplay': return <Talk {...p} />;
     case 'daily': return <Daily {...p} />;
     case 'keep': return <Keep {...p} />;
@@ -63,7 +71,9 @@ function Root() {
   const [, first, second, third] = path.split('/');
   if (first === 'admin') return <Admin />;
   if (first === 'companies') return <Companies />;
-  if (first === 'verify' && second) return <Verify id={second} />;
+  if (first === 'verify' && second) return <Verify id={second} course={third} />;
+  if (first === 'sponsor' && !second) return <SponsorLogin />;
+  if (first === 'sponsor' && second === 'enter' && third) return <SponsorEnter token={third} />;
   if (first === 'sponsor' && second) return third === 'report' ? <Report token={second} /> : third === 'poster' ? <Poster token={second} /> : <SponsorDash token={second} />;
   return <App />;
 }

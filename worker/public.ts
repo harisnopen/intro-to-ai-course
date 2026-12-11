@@ -1,7 +1,12 @@
 // Routes anyone may call without signing in: checking a certificate and the companies' request form.
 import { Hono } from 'hono';
 import type { Env } from './index';
-import { REQUIRED } from '../src/shared/course';
+import { COURSES, REQUIRED, courseItems, isCourse } from '../src/shared/course';
+import { tr } from '../src/shared/el';
+
+const MAIN = { title: 'Introduction to AI', about: 'Six modules covering what AI is, how it learns, how to write prompts, everyday uses, and how to stay safe.' };
+const sha256 = async (text: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const LINK_MINUTES = 30;
 
 export const open = new Hono<{ Bindings: Env }>();
 
@@ -11,14 +16,18 @@ open.get('/verify/:id', async (c) => {
   if (id.length !== 10) return c.json({ valid: false }, 404);
   // learner ids look like 972360f8-bb12-...: the certificate number is the first ten hex digits
   const prefix = `${id.slice(0, 8)}-${id.slice(8)}`;
+  // ?course=work checks one of the short courses instead of the main one
+  const asked = c.req.query('course'), lang = c.req.header('x-lang') === 'el' ? 'el' : 'en';
+  if (asked && !isCourse(asked)) return c.json({ valid: false }, 404);
+  const steps = isCourse(asked) ? courseItems(asked) : REQUIRED, what = isCourse(asked) ? COURSES[asked] : MAIN;
   const l = await c.env.DB.prepare(
     `SELECT l.id, l.name, s.name AS sponsor,
-       (SELECT count(*) FROM progress p WHERE p.learner_id = l.id AND p.item IN (${REQUIRED.map(() => '?').join(',')})) AS done,
-       (SELECT max(done_at) FROM progress p WHERE p.learner_id = l.id AND p.item IN (${REQUIRED.map(() => '?').join(',')})) AS last
+       (SELECT count(*) FROM progress p WHERE p.learner_id = l.id AND p.item IN (${steps.map(() => '?').join(',')})) AS done,
+       (SELECT max(done_at) FROM progress p WHERE p.learner_id = l.id AND p.item IN (${steps.map(() => '?').join(',')})) AS last
      FROM learners l JOIN sponsors s ON s.id = l.sponsor_id WHERE l.id LIKE ? LIMIT 1`,
-  ).bind(...REQUIRED, ...REQUIRED, `${prefix}%`).first<{ id: string; name: string | null; sponsor: string; done: number; last: number | null }>();
-  if (!l || l.done < REQUIRED.length || !l.last) return c.json({ valid: false }, 404);
-  return c.json({ valid: true, name: l.name, sponsor: l.sponsor, course: 'Introduction to AI', finishedOn: new Date(l.last * 1000).toISOString().slice(0, 10), certificateId: id.toUpperCase() });
+  ).bind(...steps, ...steps, `${prefix}%`).first<{ id: string; name: string | null; sponsor: string; done: number; last: number | null }>();
+  if (!l || l.done < steps.length || !l.last) return c.json({ valid: false }, 404);
+  return c.json({ valid: true, name: l.name, sponsor: l.sponsor, course: what.title, about: tr(lang, what.about), finishedOn: new Date(l.last * 1000).toISOString().slice(0, 10), certificateId: id.toUpperCase() });
 });
 
 /** "Request codes" form on the page for companies. */
@@ -37,3 +46,51 @@ open.post('/request', async (c) => {
 });
 
 open.get('/contact', (c) => c.json({ email: c.env.SALES_EMAIL || null, price: c.env.PRICE_NOTE || null }));
+
+/**
+ * Sponsor sign-in: emails a one-time link to the address saved for a sponsor.
+ * The answer is the same whether or not the address is known, so nobody can test which companies are customers.
+ */
+open.post('/sponsor-link', async (c) => {
+  const ip = c.req.header('cf-connecting-ip') ?? 'local', minute = Math.floor(Date.now() / 60000);
+  const tries = await c.env.DB.prepare('INSERT INTO redeem_attempts (ip, minute, count) VALUES (?, ?, 1) ON CONFLICT (ip, minute) DO UPDATE SET count = count + 1 RETURNING count').bind(`login:${ip}`, minute).first<{ count: number }>();
+  if ((tries?.count ?? 0) > 3) return c.json({ error: 'Too many requests. Please try again in a minute.' }, 429);
+  if (!c.env.RESEND_API_KEY || !c.env.MAIL_FROM) return c.json({ error: 'Email sign-in is not switched on yet. Please ask your contact for your dashboard link.' }, 501);
+  const body = await c.req.json<{ email?: string }>().catch(() => ({} as { email?: string }));
+  const email = String(body.email ?? '').trim().toLowerCase().slice(0, 160);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return c.json({ error: 'Please enter a valid email address.' }, 400);
+
+  const sponsor = await c.env.DB.prepare('SELECT id, name FROM sponsors WHERE email = ?').bind(email).first<{ id: string; name: string }>();
+  if (sponsor) {
+    const token = crypto.randomUUID() + crypto.randomUUID();
+    const now = Math.floor(Date.now() / 1000);
+    await c.env.DB.batch([
+      c.env.DB.prepare('DELETE FROM sponsor_logins WHERE expires_at < ?').bind(now),
+      c.env.DB.prepare('INSERT INTO sponsor_logins (token_hash, sponsor_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), sponsor.id, now + LINK_MINUTES * 60),
+    ]);
+    const link = `${new URL(c.req.url).origin}/sponsor/enter/${token}`;
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${c.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        from: c.env.MAIL_FROM, to: [email], subject: 'Your sign-in link for Intro to AI',
+        text: `Hello,\n\nOpen this link to see the dashboard for ${sponsor.name}:\n\n${link}\n\nIt works once and for ${LINK_MINUTES} minutes. If you did not ask for it, you can ignore this email.\n\nIntro to AI`,
+      }),
+    });
+    if (!res.ok) {
+      console.error('Resend answered', res.status, (await res.text().catch(() => '')).slice(0, 300));
+      return c.json({ error: 'We could not send the email. Please try again in a moment.' }, 502);
+    }
+  }
+  return c.json({ ok: true });
+});
+
+/** Swaps a one-time sign-in link for the sponsor's dashboard address. */
+open.post('/sponsor-enter', async (c) => {
+  const body = await c.req.json<{ token?: string }>().catch(() => ({} as { token?: string }));
+  const hash = await sha256(String(body.token ?? ''));
+  const row = await c.env.DB.prepare('DELETE FROM sponsor_logins WHERE token_hash = ? AND expires_at > ? RETURNING sponsor_id').bind(hash, Math.floor(Date.now() / 1000)).first<{ sponsor_id: string }>();
+  const sponsor = row && await c.env.DB.prepare('SELECT dashboard_token FROM sponsors WHERE id = ?').bind(row.sponsor_id).first<{ dashboard_token: string }>();
+  if (!sponsor) return c.json({ error: 'This link has expired.' }, 404);
+  return c.json({ dashboard: sponsor.dashboard_token });
+});

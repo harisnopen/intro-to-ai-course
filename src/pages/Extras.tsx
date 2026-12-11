@@ -5,6 +5,7 @@ import { MiraHead } from '../components/Mira';
 import { Back } from '../components/ui';
 import { KEEPSAKES, MAX_PROMPT_CHARS, dailyFor, type KeepsakeId } from '../shared/course';
 import type { PageProps } from '../main';
+import { lang, locale, t } from '../i18n';
 
 const Top = ({ eyebrow, title }: { eyebrow: string; title: string }) => (
   <div class="top no-print"><Back to="/home" label="Back to my course" /><div class="titles"><span class="eyebrow">{eyebrow}</span><h1>{title}</h1></div></div>
@@ -43,7 +44,7 @@ export function Daily({ me, setMe }: PageProps) {
         {error && <p class="error" role="alert">{error}</p>}
         <div class="row" style={{ alignItems: 'center', gap: '12px' }}>
           <button class="btn" onClick={send} disabled={busy || !text.trim() || me.aiLeftToday <= 0}>{busy ? 'The AI is writing' : 'Send to the AI'}</button>
-          <span class="muted" style={{ fontSize: '13px' }}>{me.streak >= 2 ? `${me.streak}-day streak. ` : ''}{me.aiLeftToday} AI answers left today.</span>
+          <span class="muted" style={{ fontSize: '13px' }}>{me.streak >= 2 ? t('{n}-day streak.', { n: me.streak }) + ' ' : ''}{me.aiLeftToday} AI answers left today.</span>
         </div>
       </div>
       {answer && <div class="card night" aria-live="polite"><h2 style={{ fontSize: '19px' }}>The AI's answer</h2><div class="answer">{answer}</div><p class="muted" style={{ fontSize: '14px' }}>Done for today. Come back tomorrow for a new one.</p></div>}
@@ -65,7 +66,7 @@ export function Keep({ me, setMe }: PageProps) {
     if (!text.trim() || busy) return;
     setBusy(true); setError('');
     try {
-      const r = await api.playground(k.build(text.trim().slice(0, 200))); setCard(r.answer);
+      const r = await api.playground(k.build(text.trim().slice(0, 200)) + (lang === 'el' ? ' Write everything in Greek.' : '')); setCard(r.answer);
       if (me.done.includes('bonus.keep')) setMe({ ...me, aiLeftToday: r.aiLeftToday }); else api.done('bonus.keep').then(setMe).catch(() => setMe({ ...me, aiLeftToday: r.aiLeftToday }));
     } catch (err) { setError((err as Error).message); }
     setBusy(false);
@@ -92,11 +93,11 @@ export function Keep({ me, setMe }: PageProps) {
         <div class="cert" style={{ alignItems: 'stretch', textAlign: 'left', gap: '14px' }} aria-live="polite">
           <div class="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: '16px' }}>
             <span class="brand"><i />Intro to AI</span>
-            {me.sponsor.logoUrl ? <img src={me.sponsor.logoUrl} alt={me.sponsor.name} style={{ height: '36px' }} /> : me.sponsor.name ? <span class="muted" style={{ fontSize: '14px' }}>with {me.sponsor.name}</span> : null}
+            {me.sponsor.logoUrl ? <img src={me.sponsor.logoUrl} alt={me.sponsor.name} style={{ height: '36px' }} /> : me.sponsor.name ? <span class="muted" style={{ fontSize: '14px' }}>{t('with {name}', { name: me.sponsor.name })}</span> : null}
           </div>
           <h2 style={{ fontSize: '26px' }}>{title.replace(/^[#*\s]+|[*\s]+$/g, '')}</h2>
           <div style={{ whiteSpace: 'pre-wrap', fontSize: '17px', lineHeight: 1.6, overflowWrap: 'anywhere' }}>{rest.join('\n').trim()}</div>
-          <span class="muted" style={{ fontSize: '13px' }}>Made{me.name ? ` by ${me.name}` : ''} with Mira, {new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+          <span class="muted" style={{ fontSize: '13px' }}>{t(me.name ? 'Made by {name} with Mira, {date}' : 'Made with Mira, {date}', { name: me.name ?? '', date: new Date().toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) })}</span>
         </div>
         <div class="row no-print" style={{ gap: '12px', alignItems: 'center' }}>
           <button class="btn" onClick={() => window.print()}>Print or save as PDF</button>

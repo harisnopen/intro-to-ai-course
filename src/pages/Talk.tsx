@@ -11,6 +11,7 @@ import { speak, type Speaking } from '../components/speech';
 import { Back } from '../components/ui';
 import { ROLEPLAYS, type RoleplayId } from '../shared/course';
 import type { PageProps } from '../main';
+import { lang, speechLocale, t } from '../i18n';
 
 type Scene = 'chat' | RoleplayId;
 type Line = { me: boolean; text: string };
@@ -21,7 +22,7 @@ const Recogniser = window as unknown as { SpeechRecognition?: new () => Recognit
 const canHear = () => Boolean(Recogniser.SpeechRecognition ?? Recogniser.webkitSpeechRecognition);
 
 const CHAT_OPENING = "Hi, I'm Mira. Ask me anything about AI.";
-const opening = (s: Scene) => (s === 'chat' ? CHAT_OPENING : ROLEPLAYS[s].opening);
+const opening = (s: Scene) => t(s === 'chat' ? CHAT_OPENING : ROLEPLAYS[s].opening);
 
 export function Talk({ me, setMe }: PageProps) {
   const [scene, setScene] = useState<Scene>('chat');
@@ -72,7 +73,7 @@ export function Talk({ me, setMe }: PageProps) {
       const conv = await Conversation.startSession({
         conversationToken: session.token,
         connectionType: 'webrtc',
-        overrides: { agent: { prompt: { prompt: session.prompt }, firstMessage: session.firstMessage } },
+        overrides: { agent: { prompt: { prompt: session.prompt }, firstMessage: session.firstMessage, ...(lang === 'el' ? { language: 'el' as const } : {}) } },
         onMessage: (m) => { if (m.message?.trim()) add({ me: (m.role ?? m.source) === 'user', text: m.message.trim() }); },
         onModeChange: ({ mode }) => { const speaking = mode === 'speaking'; setPhase(speaking ? 'speaking' : 'listening'); mira.current?.setSpeaking(speaking); },
         onDisconnect: () => { if (live.current) { live.current = undefined; cancelAnimationFrame(meter.current); setLiveOn(false); setPhase('idle'); mira.current?.setSpeaking(false); } },
@@ -113,7 +114,7 @@ export function Talk({ me, setMe }: PageProps) {
     if (!Make) return;
     talking.current?.stop(); mira.current?.setSpeaking(false);
     const r = new Make();
-    r.lang = navigator.language || 'en-US'; r.interimResults = false;
+    r.lang = speechLocale; r.interimResults = false;
     let heard = '';
     r.onresult = (e) => { heard = e.results[0][0].transcript; };
     r.onend = () => { ear.current = undefined; if (heard) turn(heard); else setPhase('idle'); };
@@ -143,13 +144,13 @@ export function Talk({ me, setMe }: PageProps) {
   useEffect(() => { if (scene !== 'chat' && mineCount === 3 && !me.done.includes('bonus.roleplay')) api.done('bonus.roleplay').then(setMe).catch(() => {}); }, [mineCount]);
 
   const role = scene === 'chat' ? null : ROLEPLAYS[scene];
-  const status = { idle: role ? `Mira as ${role.label.toLowerCase()}` : 'Mira is ready', connecting: 'Connecting', listening: 'Mira is listening', thinking: 'Mira is thinking', speaking: 'Mira is speaking' }[phase];
+  const status = { idle: role ? role.as : 'Mira is ready', connecting: 'Connecting', listening: 'Mira is listening', thinking: 'Mira is thinking', speaking: 'Mira is speaking' }[phase];
   const hint = liveOn ? 'Just talk. Tap to end.' : { idle: 'Tap to talk', connecting: 'One moment', listening: 'Listening… tap when done', thinking: 'One moment', speaking: 'Tap to reply' }[phase];
 
   return (
     <div class="page">
       <div class="top"><Back to="/home" label="Back to my course" />
-        <div class="titles"><span class="eyebrow">Talk to Mira</span><h1>{role ? `You are ${role.you}` : 'Ask out loud'}</h1></div>
+        <div class="titles"><span class="eyebrow">Talk to Mira</span><h1>{role ? role.youAre : 'Ask out loud'}</h1></div>
       </div>
       <div class="row">
         <MiraStage class="grow" closeup handle={(h) => { mira.current = h; }} status={status}>
@@ -169,7 +170,7 @@ export function Talk({ me, setMe }: PageProps) {
             <h2 style={{ fontSize: '19px' }}>Conversation</h2>
             {role && <p class="muted" style={{ fontSize: '15px' }}><b style={{ color: 'var(--ink)' }}>The situation:</b> {role.scene}</p>}
             <div class="chatlog" ref={log} aria-live="polite">
-              <div class="bubble">{opening(scene)}{lines.length === 0 && scene === 'chat' ? ' Tap the microphone and talk to me, or type below.' : ''}</div>
+              <div class="bubble">{opening(scene)} {lines.length === 0 && scene === 'chat' ? 'Tap the microphone and talk to me, or type below.' : ''}</div>
               {lines.map((l) => <div class={`bubble ${l.me ? 'me' : ''}`}>{l.text}</div>)}
               {phase === 'thinking' && <div class="bubble muted">…</div>}
               {tip && <div class="bubble" style={{ background: 'var(--accent-tint)', maxWidth: '100%' }}><b>Mira's tip.</b> {tip}</div>}
@@ -190,7 +191,7 @@ export function Talk({ me, setMe }: PageProps) {
           <div class="card">
             <h2 style={{ fontSize: '17px' }}>Or practise a real situation</h2>
             <div class="col" style={{ gap: '8px' }}>
-              {(Object.keys(ROLEPLAYS) as RoleplayId[]).map((k) => <button class="scene" aria-pressed={scene === k} onClick={() => choose(k)}>Mira plays {ROLEPLAYS[k].label.toLowerCase()}</button>)}
+              {(Object.keys(ROLEPLAYS) as RoleplayId[]).map((k) => <button class="scene" aria-pressed={scene === k} onClick={() => choose(k)}>{ROLEPLAYS[k].plays}</button>)}
               <button class="scene" aria-pressed={scene === 'chat'} onClick={() => choose('chat')}>Just chat with Mira about AI</button>
             </div>
           </div>

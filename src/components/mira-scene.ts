@@ -1,5 +1,6 @@
 // Mira's 3D scene. Loaded on demand so the first screen does not wait for three.js.
 import {
+
   ACESFilmicToneMapping, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Clock, Color, DirectionalLight, DoubleSide,
   Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PerspectiveCamera, PlaneGeometry, PointLight, Quaternion,
   RepeatWrapping, SRGBColorSpace, Scene, Texture, TextureLoader, Vector3, WebGLRenderer,
@@ -17,6 +18,9 @@ const decode = (b64: string) => { const s = atob(b64), u = new Uint8Array(s.leng
 const texture = (file: string, srgb = false) => new Promise<Texture>((ok, bad) =>
   new TextureLoader().load(BASE + file, (t) => { t.flipY = false; t.wrapS = t.wrapT = RepeatWrapping; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, bad));
 
+// Where the round light sits on her chest, in the model's own measurements.
+const BADGE = { center: [0, -0.245, 0.44] as [number, number, number], normal: [0, 0.12, 1] as [number, number, number], radius: 0.135 };
+
 export class MiraScene {
   private renderer: WebGLRenderer;
   private scene = new Scene();
@@ -26,6 +30,7 @@ export class MiraScene {
   private shadow: Mesh;
   private lids: Mesh[] = [];
   private mouth?: Mesh;
+  private model?: Mesh; private badge?: Mesh;
   private loud = 0; private mouthOpen = 0;
   private material?: MeshPhysicalMaterial;
   private clock = new Clock();
@@ -122,14 +127,42 @@ export class MiraScene {
       m.quaternion.copy(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), n));
       m.visible = false; model.add(m); this.mouth = m;
     }
-    this.rig.add(model);
+    this.rig.add(model); this.model = model;
+  }
+
+  /** Puts a picture (the sponsor's logo) on the round light on her chest, or removes it with null. */
+  async setBadge(url: string | null) {
+    await this.ready.catch(() => {});
+    if (this.badge) { this.badge.removeFromParent(); (this.badge.material as MeshBasicMaterial).map?.dispose(); this.badge = undefined; }
+    if (!url || !this.model) return;
+    const img = new Image();
+    img.src = url;
+    try { await img.decode(); } catch { return; }   // no logo, or not a picture: she simply wears none
+    // a white disc with the logo fitted inside, so any logo shape and colour reads clearly
+    const size = 256, c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); g.fill();
+    const w = img.naturalWidth || size, h = img.naturalHeight || size, fit = (size * 0.84) / Math.hypot(w, h);   // the logo's diagonal fits inside the disc
+    // a roughly square logo fills the whole badge; a wide or tall one is fitted inside it
+    const square = w / h > 0.8 && w / h < 1.25, cover = size / Math.min(w, h);
+    const dw = w * (square ? cover : fit), dh = h * (square ? cover : fit);
+    g.save(); g.beginPath(); g.arc(size / 2, size / 2, size / 2 - 6, 0, Math.PI * 2); g.clip();
+    g.drawImage(img, (size - dw) / 2, (size - dh) / 2, dw, dh); g.restore();
+    g.strokeStyle = '#D9DCF5'; g.lineWidth = 6; g.beginPath(); g.arc(size / 2, size / 2, size / 2 - 3, 0, Math.PI * 2); g.stroke();
+    const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
+    const badge = new Mesh(new CircleGeometry(BADGE.radius, 40), new MeshBasicMaterial({ map, toneMapped: false }));
+    const n = new Vector3(...BADGE.normal).normalize();
+    badge.position.set(...BADGE.center).addScaledVector(n, 0.012);
+    badge.quaternion.copy(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), n));
+    this.model.add(badge); this.badge = badge;
   }
 
   private resize() {
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    if (this.closeup) { this.camera.position.set(0, 0.42, w / h < 0.8 ? 4.6 : 3.7); this.camera.lookAt(0, 0.3, 0); }
+    if (this.closeup) { this.camera.position.set(0, 0.3, w / h < 0.8 ? 5.4 : 4.5); this.camera.lookAt(0, 0.1, 0); }
     else { this.camera.position.set(0, 0.2, w / h < 0.8 ? 8.4 : 6.6); this.camera.lookAt(0, -0.3, 0); }
     this.camera.updateProjectionMatrix();
   }

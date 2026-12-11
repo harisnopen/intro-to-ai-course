@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Brand } from '../components/ui';
 
-interface SponsorRow { id: string; name: string; logoUrl: string | null; dashboardToken: string; welcome: string | null; codes: number; redeemed: number; completed: number }
+interface SponsorRow { id: string; name: string; logoUrl: string | null; dashboardToken: string; welcome: string | null; email: string | null; codes: number; redeemed: number; completed: number }
 interface Req { id: number; company: string; name: string; email: string; codes: number | null; message: string | null; created: string }
 interface Fb { answers: number; rating: number | null; recommend: number | null; comments: { rating: number; comment: string; sponsor: string; created: string }[] }
 
@@ -37,7 +37,7 @@ export function Admin() {
   const [busy, setBusy] = useState(false);
   const [reqs, setReqs] = useState<Req[]>([]);
   const [fb, setFb] = useState<Fb | null>(null);
-  const [edit, setEdit] = useState<{ id: string; name: string; logoUrl: string; welcome: string } | null>(null);
+  const [edit, setEdit] = useState<{ id: string; name: string; logoUrl: string; welcome: string; email: string } | null>(null);
 
   async function load(t = token) {
     try {
@@ -124,7 +124,7 @@ export function Admin() {
                   </td>
                   <td>
                     <div class="row" style={{ gap: '8px' }}>
-                      <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => setEdit({ id: r.id, name: r.name, logoUrl: r.logoUrl ?? '', welcome: r.welcome ?? '' })}>Edit</button>
+                      <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => setEdit({ id: r.id, name: r.name, logoUrl: r.logoUrl ?? '', welcome: r.welcome ?? '', email: r.email ?? '' })}>Edit</button>
                       <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => act(() => download(token, `sponsors/${r.id}/codes.csv`, `codes-${r.id}.csv`))}>All codes</button>
                       <a class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} href={`/sponsor/${r.dashboardToken}`} target="_blank" rel="noopener">Open dashboard</a>
                       <button class="btn ghost" style={{ minHeight: '44px', padding: '0 14px' }} onClick={() => navigator.clipboard.writeText(`${location.origin}/sponsor/${r.dashboardToken}`).then(() => setNote(`Dashboard link for ${r.name} copied.`), () => setError('Could not copy. Open the dashboard and copy its address.'))}>Copy link</button>
@@ -141,8 +141,10 @@ export function Admin() {
           <h2 style={{ fontSize: '19px' }}>Edit {edit.name}</h2>
           <div class="row" style={{ gap: '12px' }}>
             <div class="col" style={{ flex: '1 1 220px', gap: '6px' }}><label for="en" style={{ fontSize: '14px', fontWeight: 600 }}>Company name</label><input id="en" class="field" required maxLength={80} value={edit.name} onInput={(e) => setEdit({ ...edit, name: (e.target as HTMLInputElement).value })} /></div>
-            <div class="col" style={{ flex: '2 1 300px', gap: '6px' }}><label for="el" style={{ fontSize: '14px', fontWeight: 600 }}>Logo address (https)</label><input id="el" class="field" type="url" value={edit.logoUrl} onInput={(e) => setEdit({ ...edit, logoUrl: (e.target as HTMLInputElement).value })} /></div>
+            <div class="col" style={{ flex: '2 1 300px', gap: '6px' }}><label for="el" style={{ fontSize: '14px', fontWeight: 600 }}>Logo address (https, or /sponsors/file.png for a file in public/sponsors)</label><input id="el" class="field" type="text" value={edit.logoUrl} onInput={(e) => setEdit({ ...edit, logoUrl: (e.target as HTMLInputElement).value })} /></div>
           </div>
+          <div class="col" style={{ gap: '6px' }}><label for="em" style={{ fontSize: '14px', fontWeight: 600 }}>Sign-in email (optional). The sponsor enters it at /sponsor and receives a link to their dashboard.</label>
+            <input id="em" class="field" type="email" maxLength={160} style={{ maxWidth: '420px' }} value={edit.email} onInput={(e) => setEdit({ ...edit, email: (e.target as HTMLInputElement).value })} /></div>
           <div class="col" style={{ gap: '6px' }}><label for="ew" style={{ fontSize: '14px', fontWeight: 600 }}>Welcome message (optional, up to 300 characters). Mira shows it and reads it aloud right after a learner enters their code.</label>
             <textarea id="ew" class="field" style={{ minHeight: '80px' }} maxLength={300} value={edit.welcome} placeholder="Welcome! We are delighted to give you this course. Enjoy getting to know AI." onInput={(e) => setEdit({ ...edit, welcome: (e.target as HTMLTextAreaElement).value })} /></div>
           <div class="row" style={{ gap: '10px' }}><button class="btn" disabled={busy}>Save</button><button type="button" class="btn ghost" onClick={() => setEdit(null)}>Cancel</button></div>

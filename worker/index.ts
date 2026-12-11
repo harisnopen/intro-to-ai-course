@@ -1,7 +1,8 @@
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { admin, sponsor } from './company';
-import { EXTRA_ITEM, GOALS, MAX_PROMPT_CHARS, PACES, REQUIRED, ROLEPLAYS, WORLDS, lessonFor, type Me, type Prefs, type RoleplayId } from '../src/shared/course';
+import { COURSE_IDS, EXTRA_ITEM, GOALS, MAX_PROMPT_CHARS, PACES, REQUIRED, ROLEPLAYS, WORLDS, courseItems, isCourse, lessonOf, type CourseId, type Lang, type Me, type Prefs, type RoleplayId } from '../src/shared/course';
+import { tr } from '../src/shared/el';
 import { open } from './public';
 
 export interface Env {
@@ -24,6 +25,9 @@ export interface Env {
   /** Shown on the page for companies. */
   SALES_EMAIL?: string;
   PRICE_NOTE?: string;
+  /** Email for sponsor sign-in links, sent through Resend (`npm run email` sets these). */
+  RESEND_API_KEY?: string;
+  MAIL_FROM?: string;
   /** Set to "1" in .dev.vars to get canned AI answers without a Cloudflare login. */
   MOCK_AI?: string;
 }
@@ -36,6 +40,10 @@ const SESSION_DAYS = 60;
 const REDEEMS_PER_MINUTE = 10;
 const now = () => Math.floor(Date.now() / 1000);
 const today = () => new Date().toISOString().slice(0, 10);
+/** The app says which language the learner chose with every request. */
+const langOf = (c: Context<App>): Lang => (c.req.header('x-lang') === 'el' ? 'el' : 'en');
+/** Added to the AI's instructions so answers come back in the learner's language. */
+const inLang = (lang: Lang) => (lang === 'el' ? '\nThe learner uses this course in Greek. Always answer in natural, everyday Greek, addressing them informally.' : '');
 
 async function sha256(text: string) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -71,6 +79,12 @@ async function loadMe(env: Env, l: Learner): Promise<Me> {
   const items = done.results.map((r) => r.item);
   const finished = REQUIRED.every((i) => items.includes(i));
   const lastDone = Math.max(0, ...done.results.filter((r) => REQUIRED.includes(r.item)).map((r) => r.done_at));
+  const day = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 10);
+  // each short course is finished on the day its last step was done
+  const courses = Object.fromEntries(COURSE_IDS.map((id) => {
+    const steps = courseItems(id), last = Math.max(0, ...done.results.filter((r) => steps.includes(r.item)).map((r) => r.done_at));
+    return [id, last && steps.every((i) => items.includes(i)) ? day(last) : null];
+  })) as Record<CourseId, string | null>;
   return {
     name: l.name,
     prefs: JSON.parse(l.prefs || '{}'),
@@ -81,6 +95,7 @@ async function loadMe(env: Env, l: Learner): Promise<Me> {
     finishedOn: finished && lastDone ? new Date(lastDone * 1000).toISOString().slice(0, 10) : null,
     certificateId: l.id.replace(/-/g, '').slice(0, 10).toUpperCase(),
     feedbackGiven: Boolean(feedback),
+    courses,
   };
 }
 
@@ -165,6 +180,20 @@ app.post('/api/progress', async (c) => {
   return c.json(await loadMe(c.env, l));
 });
 
+// The sponsor's logo, passed through this site so it can be drawn on Mira's badge
+// (pictures from other sites cannot be used inside the 3D view directly).
+app.get('/api/sponsor-logo', async (c) => {
+  const row = await c.env.DB.prepare('SELECT logo_url FROM sponsors WHERE id = ?').bind(c.get('learner').sponsor_id).first<{ logo_url: string | null }>();
+  if (!row?.logo_url || !/^https:\/\//.test(row.logo_url)) return c.json({ error: 'No logo.' }, 404);
+  const res = await fetch(row.logo_url, { redirect: 'follow' }).catch(() => null);
+  const type = res?.headers.get('content-type') ?? '';
+  if (!res?.ok || !type.startsWith('image/')) return c.json({ error: 'No logo.' }, 404);
+  const bytes = await res.arrayBuffer();
+  if (bytes.byteLength > 2_000_000) return c.json({ error: 'No logo.' }, 404);
+  // served as a picture only: an SVG logo must never be able to run anything on this site
+  return new Response(bytes, { headers: { 'content-type': type, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" } });
+});
+
 app.post('/api/logout', async (c) => {
   const token = getCookie(c, 'sid');
   if (token) await c.env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
@@ -205,17 +234,18 @@ async function runModel(env: Env, system: string, user: string | Turn[], maxToke
   return text.trim();
 }
 
-function aiRoute(system: (module: number) => string, maxTokens: number) {
+function aiRoute(system: (module: number, lang: Lang, course: CourseId | null) => string, maxTokens: number) {
   return async (c: Context<App>) => {
     const l = c.get('learner');
-    const body = await c.req.json<{ text?: string; module?: number }>().catch(() => ({} as { text?: string; module?: number }));
+    const body = await c.req.json<{ text?: string; module?: number; course?: string }>().catch(() => ({} as { text?: string; module?: number; course?: string }));
+    const lang = langOf(c);
     const text = String(body.text ?? '').trim();
     if (!text) return c.json({ error: 'Type something first.' }, 400);
     if (text.length > MAX_PROMPT_CHARS) return c.json({ error: `Keep it under ${MAX_PROMPT_CHARS} characters.` }, 400);
     const budget = await spendAi(c.env, l.id);
     if (!budget.allowed) return c.json({ error: "You've used today's AI answers. They refill tomorrow.", aiLeftToday: 0 }, 429);
     try {
-      return c.json({ answer: await runModel(c.env, system(Number(body.module) || 3), text, maxTokens), aiLeftToday: budget.left });
+      return c.json({ answer: await runModel(c.env, system(Number(body.module) || 3, lang, isCourse(body.course) ? body.course : null) + inLang(lang), text, maxTokens), aiLeftToday: budget.left });
     } catch (e) {
       console.error('AI call failed', e);
       return c.json({ error: 'The AI did not answer. Try again in a moment.', aiLeftToday: budget.left }, 502);
@@ -223,18 +253,18 @@ function aiRoute(system: (module: number) => string, maxTokens: number) {
   };
 }
 
-app.post('/api/ask', aiRoute((module) => `${MIRA}\n\n${lessonFor(module).summary}`, 300));
+app.post('/api/ask', aiRoute((module, lang, course) => `${MIRA}\n\n${lessonOf(lang, module, course).summary}`, 300));
 app.post('/api/playground', aiRoute(() => PLAYGROUND, 450));
 
 // ---- talk to Mira: a live voice conversation through an ElevenLabs agent ----
 const SPOKEN = 'You are speaking out loud in a live voice conversation, so use short, natural sentences, no lists and no symbols. Keep each turn under 45 words and stop to let the learner speak.';
 /** What Mira is told for a conversation: herself, or a character from the role-plays. */
-function talkScript(scenario: string) {
+function talkScript(scenario: string, lang: Lang) {
   const scene = ROLEPLAYS[scenario as RoleplayId];
-  if (!scene) return { prompt: `${MIRA}\n\n${SPOKEN}`, firstMessage: "Hi, I'm Mira. Ask me anything about AI." };
+  if (!scene) return { prompt: `${MIRA}\n\n${SPOKEN}${inLang(lang)}`, firstMessage: tr(lang, "Hi, I'm Mira. Ask me anything about AI.") };
   return {
-    prompt: `This is a practice role-play inside a beginners' course. ${scene.persona}\nSituation: ${scene.scene} The learner plays ${scene.you}. Stay in character. Never ask for real personal details. If the learner says something harmful or off-topic, gently bring the conversation back to the situation.\n\n${SPOKEN}`,
-    firstMessage: scene.opening,
+    prompt: `This is a practice role-play inside a beginners' course. ${scene.persona}\nSituation: ${scene.scene} The learner plays ${scene.you}. Stay in character. Never ask for real personal details. If the learner says something harmful or off-topic, gently bring the conversation back to the situation.\n\n${SPOKEN}${inLang(lang)}`,
+    firstMessage: tr(lang, scene.opening),
   };
 }
 
@@ -254,7 +284,7 @@ app.post('/api/talk/session', async (c) => {
     console.error('ElevenLabs token request answered', res.status, JSON.stringify(data).slice(0, 300));
     return c.json({ error: 'Live voice is unavailable right now.' }, 502);
   }
-  return c.json({ token: data.token, ...talkScript(String(body.scenario ?? '')) });
+  return c.json({ token: data.token, ...talkScript(String(body.scenario ?? ''), langOf(c)) });
 });
 
 // ---- role-play: Mira plays a character, or steps out of it to coach ----
@@ -277,9 +307,10 @@ app.post('/api/roleplay', async (c) => {
 Read the conversation and give the learner feedback on THEIR messages only: one thing they did well and one specific thing to try next, with an example sentence they could say. Under 80 words, warm and plain. Do not continue the role-play.`
     : chat ? `${MIRA}\nKeep every reply under 60 words.` : `This is a practice role-play inside a beginners' course. ${scene.persona}
 Situation: ${scene.scene} The learner plays ${scene.you}. Stay in character, speak naturally, and keep every reply under 60 words. Never ask for real personal details. If the learner writes something harmful or off-topic, gently bring the conversation back to the situation.`;
-  const convo: Turn[] = body.coach ? [{ role: 'user', content: turns.map((t) => `${t.role === 'user' ? 'Learner' : 'Other person'}: ${t.content}`).join('\n') }] : [{ role: 'assistant', content: scene.opening }, ...turns];
+  const lang = langOf(c);
+  const convo: Turn[] = body.coach ? [{ role: 'user', content: turns.map((t) => `${t.role === 'user' ? 'Learner' : 'Other person'}: ${t.content}`).join('\n') }] : [{ role: 'assistant', content: tr(lang, scene.opening) }, ...turns];
   try {
-    return c.json({ answer: await runModel(c.env, system, convo, 220), aiLeftToday: budget.left });
+    return c.json({ answer: await runModel(c.env, system + inLang(lang), convo, 220), aiLeftToday: budget.left });
   } catch (e) {
     console.error('AI call failed', e);
     return c.json({ error: 'The AI did not answer. Try again in a moment.', aiLeftToday: budget.left }, 502);
@@ -314,10 +345,11 @@ app.post('/api/speak', async (c) => {
   ).bind(l.id, `voice:${today()}`).first<{ count: number }>();
   if ((used?.count ?? 1) > cap) return c.json({ error: 'Voice allowance used for today.' }, 429);
 
+  const model = env.ELEVENLABS_MODEL || 'eleven_flash_v2_5';
   const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(env.ELEVENLABS_VOICE_ID)}/stream?output_format=mp3_44100_128`, {
     method: 'POST',
     headers: { 'xi-api-key': env.ELEVENLABS_API_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ text, model_id: env.ELEVENLABS_MODEL || 'eleven_flash_v2_5' }),
+    body: JSON.stringify({ text, model_id: model, ...(langOf(c) === 'el' && model.includes('v2_5') ? { language_code: 'el' } : {}) }),
   });
   if (!res.ok || !res.body) {
     console.error('ElevenLabs answered', res.status, (await res.text().catch(() => '')).slice(0, 300));

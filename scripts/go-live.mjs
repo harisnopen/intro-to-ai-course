@@ -7,6 +7,7 @@
 // It finds or creates the intro-to-ai database, remembers its id in .deploy.json,
 // applies the schema, makes sure three test codes exist and prints them, builds the app and deploys it.
 // Safe to run again: it reuses the database and the same test codes.
+import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { saveLocal, writeDeployConfig } from './config.mjs';
 
@@ -60,6 +61,10 @@ try {
     execFileSync('node', ['scripts/make-codes.mjs', '--sponsor', 'Test', '--count', '3', '--remote', '--out', 'codes-test.csv'], { stdio: 'inherit' });
     testCodes = sql("SELECT code FROM codes WHERE sponsor_id = 'test' ORDER BY created_at LIMIT 5").map((r) => r.code);
   }
+  // The test codes belong to the default sponsor (default-sponsor.json): its name and logo are what a learner sees.
+  const sponsor = JSON.parse(readFileSync('default-sponsor.json', 'utf8'));
+  const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
+  if (sponsor.name) sql(`UPDATE sponsors SET name = ${q(sponsor.name)}, logo_url = ${sponsor.logo ? q(sponsor.logo) : 'NULL'} WHERE id = 'test'`);
 } catch (e) {
   console.log('Could not read or create test codes: ' + (e.message ?? e).split('\n')[0]);
 }

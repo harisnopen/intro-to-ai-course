@@ -4,7 +4,7 @@
 //   npm run set -- salesEmail hello@yourcompany.com
 //   npm run set -- priceNote "From 5 euros per code. Volume discounts from 500 codes."
 import { saveLocal } from './config.mjs';
-const KEYS = { salesEmail: 'the contact address on the page for companies', priceNote: 'the pricing line on the page for companies', voiceId: "Mira's ElevenLabs Voice ID" };
+const KEYS = { salesEmail: 'the contact address on the page for companies', priceNote: 'the pricing line on the page for companies', voiceId: "Mira's ElevenLabs Voice ID", agentId: 'the ElevenLabs agent for live voice conversations', mailFrom: 'the sender of sponsor sign-in emails, e.g. "Intro to AI <hello@yourdomain.com>"' };
 const [key, ...rest] = process.argv.slice(2);
 const value = rest.join(' ').trim();
 if (!KEYS[key] || !value) {

@@ -4,6 +4,7 @@ import { MiraHead } from '../components/Mira';
 import { Link, StepTop } from '../components/ui';
 import { MAX_PROMPT_CHARS, PART_LABELS, STRENGTH, TIPS, WORLDS } from '../shared/course';
 import type { PageProps } from '../main';
+import { t } from '../i18n';
 
 export function Playground({ me, setMe }: PageProps) {
   const world = WORLDS[me.prefs.world ?? 'office'];
@@ -15,7 +16,7 @@ export function Playground({ me, setMe }: PageProps) {
   const [error, setError] = useState('');
 
   const count = on.filter(Boolean).length;
-  const built = [world.base, ...world.parts.filter((_, i) => on[i])].join(' ') + '.';
+  const built = [world.base, ...world.parts.filter((_, i) => on[i])].map((part) => t(part)).join(' ') + '.';
   const prompt = own ?? built;
 
   async function send() {
@@ -51,7 +52,7 @@ export function Playground({ me, setMe }: PageProps) {
             <textarea id="prompt" class="field" value={prompt} maxLength={MAX_PROMPT_CHARS} onInput={(e) => setOwn((e.target as HTMLTextAreaElement).value)} />
             {own === null
               ? <div class="row" style={{ gap: '12px', alignItems: 'center', flexWrap: 'nowrap' }}>
-                  <div class="meter" role="img" aria-label={`Prompt strength: ${STRENGTH[count]}`}>{[0, 1, 2, 3, 4].map((i) => <i class={i <= count ? 'on' : ''} />)}</div>
+                  <div class="meter" role="img" aria-label={t('Prompt strength: {level}', { level: t(STRENGTH[count]) })}>{[0, 1, 2, 3, 4].map((i) => <i class={i <= count ? 'on' : ''} />)}</div>
                   <b style={{ fontSize: '14px', flex: 'none' }}>{STRENGTH[count]}</b>
                 </div>
               : <button class="btn ghost" style={{ alignSelf: 'flex-start', minHeight: '44px' }} onClick={() => setOwn(null)}>Back to the builder</button>}

@@ -18,6 +18,10 @@ The full learner course is built: six modules, each with a lesson from Mira and 
 
 Beyond the six modules, learners also get:
 
+- **Greek and English.** Learners switch language on the landing page or the course home. Interface texts are in `src/shared/el.ui.ts`, course texts in `src/shared/el.content.ts`, Mira's Greek lines in `src/shared/lessons.el.json`. The translation is a draft: have a native speaker read it. Pages for companies, sponsors and the admin stay in English.
+- **Three short courses** (`/course/work`, `/course/parents`, `/course/business`): three modules each with a lesson, a task and their own certificate. Content is in `src/shared/course.ts` (`COURSES`) and the lesson files.
+- **Sponsor sign-in by email** (`/sponsor`): the sponsor enters the address saved for them in `/admin` and receives a one-time link. Needs a Resend account with your own domain: `npm run email`.
+- **Sponsor branding on Mira:** she wears the sponsor's logo as a round badge. The default sponsor (the one your test codes belong to) is set in `default-sponsor.json`; its logo file is in `public/sponsors/`.
 - **Talk to Mira** (`/talk`): a spoken conversation. Learners chat with her about AI, or she plays a landlord, an interviewer or an unhappy customer and can step out of the role to give a tip. With an ElevenLabs agent (`npm run agent`) it is a live back-and-forth; without one, learners tap to talk (the browser turns speech into text) or type. Live conversations are billed by ElevenLabs per minute: each lasts at most five minutes and each learner may start `TALK_DAILY_CAP` (5) a day.
 - **Daily challenge** (`/daily`): one small prompt task a day, which keeps the streak going.
 - **Something to keep** (`/keep`): a recipe card, a poem or a personal AI cheat sheet, printable with the sponsor's name on it.

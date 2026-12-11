@@ -14,7 +14,8 @@
     "codes": "node scripts/make-codes.mjs",
     "db:local": "wrangler d1 migrations apply intro-to-ai --local",
     "set": "node scripts/set.mjs",
-    "agent": "node scripts/agent.mjs"
+    "agent": "node scripts/agent.mjs",
+    "email": "node scripts/email.mjs"
   },
   "dependencies": {
     "@elevenlabs/client": "^1.40.1",

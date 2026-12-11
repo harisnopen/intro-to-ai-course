@@ -3,7 +3,8 @@ import { api } from '../api';
 import { MiraHead, MiraStage, type MiraHandle } from '../components/Mira';
 import { speak, type Speaking } from '../components/speech';
 import { Link, StepTop } from '../components/ui';
-import { MAX_PROMPT_CHARS, lessonFor } from '../shared/course';
+import { MAX_PROMPT_CHARS, lessonOf, type CourseId } from '../shared/course';
+import { lang, speechLocale, t } from '../i18n';
 import type { PageProps } from '../main';
 
 // Speaking a question to Mira uses the browser's own speech recognition, where it exists.
@@ -11,8 +12,9 @@ type Recognition = { lang: string; interimResults: boolean; onresult: (e: { resu
 const Recogniser = (window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition });
 const canListen = () => Boolean(Recogniser.SpeechRecognition ?? Recogniser.webkitSpeechRecognition);
 
-export function Lesson({ me, setMe, module }: PageProps & { module: number }) {
-  const L = lessonFor(module), item = `m${module}.lesson`;
+export function Lesson({ me, setMe, module, course }: PageProps & { module: number; course?: CourseId }) {
+  const L = lessonOf(lang, module, course), item = course ? `${course}.${module}.lesson` : `m${module}.lesson`;
+  const clip = course ? `${course}-${module}` : `m${module}`, base = course ? `/course/${course}` : '';
   const [line, setLine] = useState(0);
   const [word, setWord] = useState(-1);
   const [playing, setPlaying] = useState(false);
@@ -26,7 +28,7 @@ export function Lesson({ me, setMe, module }: PageProps & { module: number }) {
     setPlaying(true); mira.current?.setSpeaking(true);
     for (let i = from; i < L.lines.length; i++) {
       setLine(i); setWord(-1);
-      talking.current = speak(L.lines[i], { id: `m${module}-${i + 1}`, onWord: (w) => { setWord(w); mira.current?.kick(0.5); }, onLevel: (v) => mira.current?.level(v) });
+      talking.current = speak(L.lines[i], { id: `${clip}-${i + 1}`, onWord: (w) => { setWord(w); mira.current?.kick(0.5); }, onLevel: (v) => mira.current?.level(v) });
       await talking.current.done;
       if (mine !== run.current) return;
       await new Promise((r) => setTimeout(r, 450));
@@ -53,7 +55,7 @@ export function Lesson({ me, setMe, module }: PageProps & { module: number }) {
     setQuestion(''); setAsking(true);
     setChat((c) => [...c, { me: true, text: q }]);
     try {
-      const r = await api.ask(q, module);
+      const r = await api.ask(q, module, course);
       setChat((c) => [...c, { me: false, text: r.answer }]); setMe({ ...me, aiLeftToday: r.aiLeftToday });
       if (voiceOn) {   // Mira says her answer out loud
         const mine = ++run.current;
@@ -71,7 +73,7 @@ export function Lesson({ me, setMe, module }: PageProps & { module: number }) {
     if (!Make) return;
     if (playing) pause(); else { run.current++; talking.current?.stop(); mira.current?.setSpeaking(false); }
     const r = new Make();
-    r.lang = navigator.language || 'en-US'; r.interimResults = false;
+    r.lang = speechLocale; r.interimResults = false;
     let heard = '';
     r.onresult = (e) => { heard = e.results[0][0].transcript; };
     r.onend = () => { setListening(false); if (heard) ask(heard); };
@@ -83,7 +85,7 @@ export function Lesson({ me, setMe, module }: PageProps & { module: number }) {
   const words = L.lines[line].split(' ');
   return (
     <div class="page">
-      <StepTop me={me} module={module} step="lesson" eyebrow={`Module ${module} · Lesson`} title={L.title} back="/home" />
+      <StepTop me={me} module={module} course={course} step="lesson" eyebrow={t('Module {n} · Lesson', { n: module })} title={L.title} back={course ? base : '/home'} />
       <div class="row">
         <div class="col" style={{ flex: '2 1 520px' }}>
           <MiraStage handle={(h) => { mira.current = h; }} status={listening ? 'Mira is listening' : playing ? 'Mira is speaking' : 'Mira'}>
@@ -107,7 +109,7 @@ export function Lesson({ me, setMe, module }: PageProps & { module: number }) {
               <b style={{ fontSize: '15px' }}>Three ideas from this lesson</b>
               <div class="row" style={{ gap: '8px' }}>{L.ideas.map((t) => <span class="pill">{t}</span>)}</div>
             </div>
-            {ended ? <Link to={`/task/${module}`} class="btn">Next: try it yourself</Link> : <Link to={`/task/${module}`} class="btn ghost">Skip to the task</Link>}
+            {ended ? <Link to={`${base}/task/${module}`} class="btn">Next: try it yourself</Link> : <Link to={`${base}/task/${module}`} class="btn ghost">Skip to the task</Link>}
           </div>
         </div>
 

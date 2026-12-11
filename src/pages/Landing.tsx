@@ -1,9 +1,12 @@
 import { useRef, useState } from 'preact/hooks';
 import { api } from '../api';
-import { Brand, Link } from '../components/ui';
+import { Brand, LangSwitch, Link } from '../components/ui';
+import { lang } from '../i18n';
 import { MiraStage, type MiraHandle } from '../components/Mira';
 import { speak, type Speaking } from '../components/speech';
-import { HELLO, type Me } from '../shared/course';
+import { helloOf, type Me } from '../shared/course';
+
+const HELLO = helloOf(lang);
 
 export function Landing({ onIn }: { onIn: (me: Me) => void }) {
   const [code, setCode] = useState('');
@@ -32,7 +35,7 @@ export function Landing({ onIn }: { onIn: (me: Me) => void }) {
     <div class="page">
       <div class="top" style={{ justifyContent: 'space-between' }}>
         <Brand />
-        <Link to="/companies" class="plain">For companies</Link>
+        <div class="row" style={{ gap: '20px', alignItems: 'center' }}><LangSwitch /><Link to="/companies" class="plain">For companies</Link></div>
       </div>
 
       <div class="row hero" style={{ alignItems: 'center', gap: '48px', padding: '24px 0' }}>

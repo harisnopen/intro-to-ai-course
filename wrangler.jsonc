@@ -32,6 +32,8 @@
     "TALK_DAILY_CAP": "5",
     // The page for companies: where to write to, and a line about price. Leave empty to hide.
     "SALES_EMAIL": "",
+    // Sender for sponsor sign-in emails, e.g. "Intro to AI <hello@yourdomain.com>" (`npm run email` sets it).
+    "MAIL_FROM": "",
     "PRICE_NOTE": ""
   }
 }

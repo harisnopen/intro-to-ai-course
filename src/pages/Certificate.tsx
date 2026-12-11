@@ -1,12 +1,17 @@
 import { useState } from 'preact/hooks';
 import { api } from '../api';
 import { Brand, Link } from '../components/ui';
-import { REQUIRED } from '../shared/course';
+import { COURSES, REQUIRED, courseItems, type CourseId } from '../shared/course';
 import type { PageProps } from '../main';
+import { locale, t } from '../i18n';
 
-const longDate = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+const MAIN = { title: 'Introduction to AI', about: 'Six modules covering what AI is, how it learns, how to write prompts, everyday uses, and how to stay safe.' };
 
-export function Certificate({ me, setMe }: PageProps) {
+const longDate = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+
+export function Certificate({ me, setMe, course }: PageProps & { course?: CourseId }) {
+  const what = course ? COURSES[course] : MAIN, steps = course ? courseItems(course) : REQUIRED;
+  const finishedOn = course ? me.courses[course] : me.finishedOn, back = course ? `/course/${course}` : '/home';
   const [name, setName] = useState(me.name ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -14,7 +19,7 @@ export function Certificate({ me, setMe }: PageProps) {
   const [recommend, setRecommend] = useState<boolean | null>(null);
   const [comment, setComment] = useState('');
   const [copied, setCopied] = useState(false);
-  const verifyUrl = `${location.origin}/verify/${me.certificateId}`;
+  const verifyUrl = `${location.origin}/verify/${me.certificateId}${course ? `/${course}` : ''}`;
 
   async function sendFeedback(e: Event) {
     e.preventDefault();
@@ -24,14 +29,14 @@ export function Certificate({ me, setMe }: PageProps) {
     setBusy(false);
   }
 
-  if (!me.finishedOn) {
-    const left = REQUIRED.filter((i) => !me.done.includes(i)).length;
+  if (!finishedOn) {
+    const left = steps.filter((i) => !me.done.includes(i)).length;
     return (
       <div class="page narrow">
         <div class="top"><Brand /></div>
         <div class="card"><h1 style={{ fontSize: '26px' }}>Not quite there yet</h1>
-          <p class="muted">{left} {left === 1 ? 'step' : 'steps'} to go. Finish all six modules and your certificate will be waiting here.</p>
-          <Link to="/home" class="btn" >Back to my course</Link></div>
+          <p class="muted">{left === 1 ? t('One step to go.') : t('{n} steps to go.', { n: left })} {t('Finish every module and your certificate will be waiting here.')}</p>
+          <Link to={back} class="btn" >Back to my course</Link></div>
       </div>
     );
   }
@@ -44,7 +49,7 @@ export function Certificate({ me, setMe }: PageProps) {
 
   return (
     <div class="page narrow">
-      <div class="top no-print" style={{ justifyContent: 'space-between' }}><Brand /><Link to="/home" class="btn ghost">Back to my course</Link></div>
+      <div class="top no-print" style={{ justifyContent: 'space-between' }}><Brand /><Link to={back} class="btn ghost">Back to my course</Link></div>
 
       {!me.name && (
         <form class="card no-print" onSubmit={saveName}>
@@ -66,12 +71,12 @@ export function Certificate({ me, setMe }: PageProps) {
         <p class="muted">This certifies that</p>
         <p class="who">{me.name || '[Your name]'}</p>
         <p class="muted">has completed the course</p>
-        <p class="what">Introduction to AI</p>
-        <p style={{ maxWidth: '56ch', color: '#333C52' }}>Six modules covering what AI is, how it learns, how to write prompts, everyday uses, and how to stay safe.</p>
+        <p class="what">{what.title}</p>
+        <p style={{ maxWidth: '56ch', color: '#333C52' }}>{what.about}</p>
         <div class="foot">
-          <span>Completed on {longDate(me.finishedOn)}</span>
-          {me.sponsor.name && <span>Made possible by {me.sponsor.name}</span>}
-          <span>Certificate {me.certificateId}</span>
+          <span>{t('Completed on {date}', { date: longDate(finishedOn) })}</span>
+          {me.sponsor.name && <span>{t('Made possible by {name}', { name: me.sponsor.name })}</span>}
+          <span>{t('Certificate {id}', { id: me.certificateId })}</span>
         </div>
       </div>
 
@@ -91,13 +96,13 @@ export function Certificate({ me, setMe }: PageProps) {
         </div>
       </div>
 
-      {me.feedbackGiven
+      {course ? null : me.feedbackGiven
         ? <p class="pill no-print" role="status" style={{ alignSelf: 'flex-start' }}>Thank you for your feedback.</p>
         : <form class="card no-print" onSubmit={sendFeedback}>
             <h2 style={{ fontSize: '19px' }}>Two quick questions</h2>
             <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
               <legend style={{ fontWeight: 600, padding: 0, marginBottom: '8px' }}>How useful was the course for you?</legend>
-              <div class="row" style={{ gap: '8px' }}>{[1, 2, 3, 4, 5].map((n) => <button type="button" class="chip" style={{ minWidth: '52px', textAlign: 'center' }} aria-pressed={rating === n} aria-label={`${n} out of 5`} onClick={() => setRating(n)}>{n}</button>)}<span class="muted" style={{ alignSelf: 'center', fontSize: '14px' }}>1 not useful · 5 very useful</span></div>
+              <div class="row" style={{ gap: '8px' }}>{[1, 2, 3, 4, 5].map((n) => <button type="button" class="chip" style={{ minWidth: '52px', textAlign: 'center' }} aria-pressed={rating === n} aria-label={t('{n} out of 5', { n })} onClick={() => setRating(n)}>{n}</button>)}<span class="muted" style={{ alignSelf: 'center', fontSize: '14px' }}>1 not useful · 5 very useful</span></div>
             </fieldset>
             <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
               <legend style={{ fontWeight: 600, padding: 0, marginBottom: '8px' }}>Would you recommend it to a friend?</legend>

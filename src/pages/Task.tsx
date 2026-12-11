@@ -4,6 +4,7 @@ import { MiraHead } from '../components/Mira';
 import { Back, Link, StepTop } from '../components/ui';
 import { MAX_PROMPT_CHARS, MODULES, PRIVACY_TASK, TASKS, TEACH, WORLDS, type TaskDef } from '../shared/course';
 import type { PageProps } from '../main';
+import { t } from '../i18n';
 
 type P = PageProps & { module: number };
 
@@ -11,7 +12,7 @@ type P = PageProps & { module: number };
 function next(module: number) {
   if (module === 3) return { to: '/playground', label: 'Open the playground' };
   if (module === 6) return { to: '/certificate', label: 'Get my certificate' };
-  return { to: `/lesson/${module + 1}`, label: `Next: Module ${module + 1}` };
+  return { to: `/lesson/${module + 1}`, label: t('Next: Module {n}', { n: module + 1 }) };
 }
 
 const MiraSays = ({ children }: { children: string }) => (
@@ -37,8 +38,8 @@ function Finished({ module, title, text, again, to }: { module: number; title: s
 }
 
 // ---- choose the right answer, round by round (modules 1, 3, 4, 5) ----
-/** `bonus` runs the same task outside the six modules, e.g. the privacy check. */
-function Choose({ me, setMe, module, task, bonus }: P & { task: Extract<TaskDef, { kind: 'choose' }>; bonus?: { item: string; label: string } }) {
+/** `bonus` runs the same task outside the six modules: the privacy check, and the tasks of the short extra courses. */
+export function Choose({ me, setMe, module, task, bonus }: P & { task: Extract<TaskDef, { kind: 'choose' }>; bonus?: { item: string; label: string; back?: string; next?: { to: string; label: string } } }) {
   const [round, setRound] = useState(0);
   const [picked, setPicked] = useState(-1);
   const [score, setScore] = useState(0);
@@ -55,8 +56,8 @@ function Choose({ me, setMe, module, task, bonus }: P & { task: Extract<TaskDef,
   return (
     <div class="page narrow">
       {bonus
-        ? <div class="top"><Back to="/home" label="Back to my course" /><div class="titles"><span class="eyebrow">{bonus.label} · {finished ? 'Complete' : `Round ${round + 1} of ${total}`}</span><h1>{task.title}</h1></div></div>
-        : <StepTop me={me} module={module} step="task" eyebrow={finished ? `Module ${module} · Task complete` : `Module ${module} · Round ${round + 1} of ${total}`} title={task.title} back={`/lesson/${module}`} />}
+        ? <div class="top"><Back to={bonus.back ?? '/home'} label="Back" /><div class="titles"><span class="eyebrow">{bonus.label} · {finished ? t('Complete') : t('Round {n} of {total}', { n: round + 1, total })}</span><h1>{task.title}</h1></div></div>
+        : <StepTop me={me} module={module} step="task" eyebrow={finished ? t('Module {n} · Task complete', { n: module }) : t('Module {m} · Round {n} of {total}', { m: module, n: round + 1, total })} title={task.title} back={`/lesson/${module}`} />}
       {!finished && <>
         <MiraSays>{r.ask}</MiraSays>
         {r.item && <div class="item-card"><small>{r.item.kind}</small>{r.item.text}</div>}
@@ -82,26 +83,28 @@ function Choose({ me, setMe, module, task, bonus }: P & { task: Extract<TaskDef,
             </div>
           : <p class="muted" style={{ fontSize: '15px' }}>Tap your answer. You can't lose points here.</p>}
       </>}
-      {finished && <Finished module={module} title={score === total ? 'A perfect round' : "You've got the idea"} text={`You got ${score} of ${total} right. ${task.wrapUp}`} again={() => { setRound(0); setPicked(-1); setScore(0); }} to={bonus ? { to: '/home', label: 'Back to my course' } : undefined} />}
+      {finished && <Finished module={module} title={score === total ? 'A perfect round' : "You've got the idea"} text={`${t('You got {score} of {total} right.', { score, total })} ${t(task.wrapUp)}`} again={() => { setRound(0); setPicked(-1); setScore(0); }} to={bonus ? bonus.next ?? { to: '/home', label: 'Back to my course' } : undefined} />}
     </div>
   );
 }
 
 // ---- teach a tiny spam detector (module 2) ----
-const wordsOf = (t: string) => t.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 4);
+const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length >= 4);
 
 function Teach({ me, setMe, module, task }: P & { task: Extract<TaskDef, { kind: 'teach' }> }) {
   const [labels, setLabels] = useState<boolean[]>([]);   // true: the learner called it spam
   const [trained, setTrained] = useState(false);
-  const n = labels.length, all = n >= TEACH.train.length;
+  // the model learns from the messages in the learner's language
+  const TRAIN = TEACH.train.map((m) => t(m)), TEST = TEACH.test.map((m) => t(m));
+  const n = labels.length, all = n >= TRAIN.length;
 
   const weight: Record<string, number> = {};
-  labels.forEach((spam, i) => wordsOf(TEACH.train[i]).forEach((w) => { weight[w] = (weight[w] ?? 0) + (spam ? 1 : -1); }));
+  labels.forEach((spam, i) => wordsOf(TRAIN[i]).forEach((w) => { weight[w] = (weight[w] ?? 0) + (spam ? 1 : -1); }));
   const list = (sign: number) => Object.keys(weight).filter((w) => weight[w] * sign > 0).slice(0, 8);
-  const tests = TEACH.test.map((text) => {
+  const tests = TEST.map((text) => {
     const hits = wordsOf(text).filter((w) => weight[w]);
     const score = hits.reduce((a, w) => a + weight[w], 0);
-    return { text, guess: score > 0 ? 'Spam' : score < 0 ? 'Fine' : 'Not sure', why: hits.length ? `Because it has seen: ${hits.join(', ')}` : 'It has never seen these words, so it cannot tell.' };
+    return { text, guess: score > 0 ? 'Spam' : score < 0 ? 'Fine' : 'Not sure', why: hits.length ? t('Because it has seen: {words}', { words: hits.join(', ') }) : 'It has never seen these words, so it cannot tell.' };
   });
 
   function train() { setTrained(true); api.done(`m${module}.task`).then(setMe).catch(() => {}); }
@@ -112,7 +115,7 @@ function Teach({ me, setMe, module, task }: P & { task: Extract<TaskDef, { kind:
 
   return (
     <div class="page">
-      <StepTop me={me} module={module} step="task" eyebrow={`Module ${module} · ${trained ? 'Model trained' : `${n} of ${TEACH.train.length} labelled`}`} title={task.title} back={`/lesson/${module}`} />
+      <StepTop me={me} module={module} step="task" eyebrow={trained ? t('Module {n} · Model trained', { n: module }) : t('Module {m} · {n} of {total} labelled', { m: module, n, total: TRAIN.length })} title={task.title} back={`/lesson/${module}`} />
       <div class="row">
         <div class="card grow" style={{ gap: '18px' }}>
           <div class="col" style={{ gap: '4px' }}>
@@ -120,7 +123,7 @@ function Teach({ me, setMe, module, task }: P & { task: Extract<TaskDef, { kind:
             <p class="muted" style={{ fontSize: '15px' }}>The model knows nothing yet. Label six messages and it will learn only from you.</p>
           </div>
           {!all && <>
-            <div class="item-card" style={{ textAlign: 'center', fontSize: '20px', fontWeight: 500, padding: '28px 24px' }}>“{TEACH.train[n]}”</div>
+            <div class="item-card" style={{ textAlign: 'center', fontSize: '20px', fontWeight: 500, padding: '28px 24px' }}>“{TRAIN[n]}”</div>
             <div class="grid2" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
               <button class="pick bad" style={{ justifyContent: 'center' }} onClick={() => setLabels([...labels, true])}>Spam</button>
               <button class="pick good" style={{ justifyContent: 'center' }} onClick={() => setLabels([...labels, false])}>Fine</button>
@@ -131,7 +134,7 @@ function Teach({ me, setMe, module, task }: P & { task: Extract<TaskDef, { kind:
           <div class="col" style={{ gap: '8px' }}>
             {labels.map((spam, i) => (
               <div class="row" style={{ justifyContent: 'space-between', gap: '12px', border: '1px solid var(--line)', borderRadius: '12px', padding: '10px 14px', fontSize: '14px', flexWrap: 'nowrap' }}>
-                <span>{TEACH.train[i]}</span><b style={{ color: spam ? 'var(--warn-ink)' : 'var(--good-ink)', flex: 'none' }}>{spam ? 'Spam' : 'Fine'}</b>
+                <span>{TRAIN[i]}</span><b style={{ color: spam ? 'var(--warn-ink)' : 'var(--good-ink)', flex: 'none' }}>{spam ? 'Spam' : 'Fine'}</b>
               </div>
             ))}
           </div>
@@ -189,9 +192,9 @@ function Final({ me, setMe, module, task }: P & { task: Extract<TaskDef, { kind:
 
   return (
     <div class="page narrow">
-      <StepTop me={me} module={module} step="task" eyebrow={`Module ${module} · Final challenge`} title={task.title} back={`/lesson/${module}`} />
+      <StepTop me={me} module={module} step="task" eyebrow={t('Module {n} · Final challenge', { n: module })} title={task.title} back={`/lesson/${module}`} />
       <MiraSays>{tries.length === 0
-        ? `Think of ${hint}. Write a prompt for it, in your own words, and send it.`
+        ? t('Think of {hint}. Write a prompt for it, in your own words, and send it.', { hint: t(hint) })
         : tries.length === 1 ? 'Good start. Now make it better: add who it is for, a useful detail, or how the answer should look. Then send again.'
         : 'Look at the two answers side by side. That difference is your new skill.'}</MiraSays>
 

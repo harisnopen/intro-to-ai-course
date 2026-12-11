@@ -7,9 +7,11 @@
 //   3. The browser's built-in voice.
 //   4. Silence, with captions timed by word count.
 
+import { lang, speechLocale } from '../i18n';
+
 interface Clip { src: string; starts?: number[] }   // starts: seconds at which each word begins
 let manifest: Promise<Record<string, Clip>> | undefined;
-const clips = () => (manifest ??= fetch('/audio/manifest.json')
+const clips = () => (manifest ??= fetch(lang === 'el' ? '/audio/el/manifest.json' : '/audio/manifest.json')
   .then((r): Promise<Record<string, Clip>> | Record<string, Clip> => (r.ok && (r.headers.get('content-type') ?? '').includes('json') ? r.json() : {}))
   .catch((): Record<string, Clip> => ({})));
 
@@ -65,7 +67,7 @@ export function speak(text: string, opts: SpeakOptions = {}): Speaking {
     if (!('speechSynthesis' in window)) return silent();
     let heard = false;
     const u = new SpeechSynthesisUtterance(text);
-    u.pitch = 1.2;
+    u.pitch = 1.2; u.lang = speechLocale;
     u.onboundary = (ev) => { heard = true; if (timer) { clearInterval(timer); timer = undefined; } onWord(text.slice(0, ev.charIndex).split(' ').length - 1); };
     u.onend = () => { if (!stopped) onWord(words.length - 1); end(); };
     u.onerror = () => { if (!heard && !stopped && !timer) silent(); else end(); };
@@ -96,7 +98,7 @@ export function speak(text: string, opts: SpeakOptions = {}): Speaking {
     if (clip) return playFile(clip.src, clip.starts);
     if (opts.live) {
       try {
-        const res = await fetch('/api/speak', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }), credentials: 'same-origin' });
+        const res = await fetch('/api/speak', { method: 'POST', headers: { 'content-type': 'application/json', 'x-lang': lang }, body: JSON.stringify({ text }), credentials: 'same-origin' });
         if (res.ok && (res.headers.get('content-type') ?? '').startsWith('audio/')) {
           objectUrl = URL.createObjectURL(await res.blob());
           return playFile(objectUrl);

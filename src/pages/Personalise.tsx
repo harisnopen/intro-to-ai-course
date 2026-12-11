@@ -6,6 +6,7 @@ import { MiraHead } from '../components/Mira';
 import { Brand, Sponsor } from '../components/ui';
 import { GOALS, PACES, WORLDS, type GoalId, type PaceId, type WorldId } from '../shared/course';
 import type { PageProps } from '../main';
+import { t } from '../i18n';
 
 function Choice<T extends string>(p: { title: string; options: Record<T, { label: string }>; value: T; onPick: (v: T) => void }) {
   return (
@@ -68,7 +69,7 @@ export function Personalise({ me, setMe }: PageProps) {
             <MiraHead size={72} />
             <div class="col" style={{ gap: '2px' }}>
               <span class="eyebrow">Your course, tuned</span>
-              <h2 style={{ fontSize: '22px' }}>{name.trim() ? `Nice to meet you, ${name.trim()}.` : "Hi, I'm Mira."}</h2>
+              <h2 style={{ fontSize: '22px' }}>{name.trim() ? t('Nice to meet you, {name}.', { name: name.trim() }) : "Hi, I'm Mira."}</h2>
             </div>
           </div>
           {welcome && (

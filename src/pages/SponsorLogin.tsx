@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api';
 import { go } from '../router';
-import { Brand, Link } from '../components/ui';
+import { Brand, LangSwitch, Link } from '../components/ui';
 
 export function SponsorLogin() {
   const [email, setEmail] = useState('');
@@ -18,7 +18,7 @@ export function SponsorLogin() {
 
   return (
     <div class="page narrow">
-      <div class="top" style={{ justifyContent: 'space-between' }}><Brand /><Link to="/companies" class="plain">For companies</Link></div>
+      <div class="top" style={{ justifyContent: 'space-between' }}><Brand /><div class="row" style={{ gap: '16px', alignItems: 'center' }}><LangSwitch /><Link to="/companies" class="plain">For companies</Link></div></div>
       <form class="card" style={{ maxWidth: '560px' }} onSubmit={submit}>
         <h1 style={{ fontSize: '26px' }}>Sponsor sign-in</h1>
         {sent

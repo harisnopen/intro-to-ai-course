@@ -3,7 +3,7 @@
 import { diagnose } from './ai';
 import { Hono, type Context } from 'hono';
 import type { Env } from './index';
-import { MODULES, REQUIRED } from '../src/shared/course';
+import { COURSES, COURSE_IDS, MODULES, REQUIRED, courseItems } from '../src/shared/course';
 
 type C = Context<{ Bindings: Env }>;
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L: easy to read from a printed card
@@ -29,9 +29,9 @@ const csvCell = (v: unknown) => { const s = v == null ? '' : String(v); return /
 const day = (unix: number | null) => (unix ? new Date(unix * 1000).toISOString().slice(0, 10) : '');
 async function codesCsv(env: Env, sponsorId: string, batch?: string) {
   const rows = await env.DB.prepare(
-    `SELECT code, batch, created_at, redeemed_at FROM codes WHERE sponsor_id = ? ${batch ? 'AND batch = ?' : ''} ORDER BY created_at, code`,
-  ).bind(...(batch ? [sponsorId, batch] : [sponsorId])).all<{ code: string; batch: string | null; created_at: number; redeemed_at: number | null }>();
-  const lines = ['code,batch,created,used_on', ...rows.results.map((r) => [r.code, r.batch, day(r.created_at), day(r.redeemed_at)].map(csvCell).join(','))];
+    `SELECT code, batch, created_at, redeemed_at, expires_at, revoked_at FROM codes WHERE sponsor_id = ? ${batch ? 'AND batch = ?' : ''} ORDER BY created_at, code`,
+  ).bind(...(batch ? [sponsorId, batch] : [sponsorId])).all<{ code: string; batch: string | null; created_at: number; redeemed_at: number | null; expires_at: number | null; revoked_at: number | null }>();
+  const lines = ['code,batch,created,used_on,start_by,withdrawn_on', ...rows.results.map((r) => [r.code, r.batch, day(r.created_at), day(r.redeemed_at), day(r.expires_at), day(r.revoked_at)].map(csvCell).join(','))];
   return new Response(lines.join('\n') + '\n', { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="codes-${sponsorId}${batch ? '-' + batch : ''}.csv"`, 'cache-control': 'no-store' } });
 }
 
@@ -41,7 +41,7 @@ const FINISHED_SQL = `SELECT count(*) AS n FROM (SELECT p.learner_id FROM progre
 /** Numbers for one sponsor. Contains no learner names or anything else personal. */
 async function sponsorStats(env: Env, s: { id: string; name: string; logo_url: string | null; welcome?: string | null }) {
   const since = Math.floor(Date.now() / 1000) - 30 * 86400;
-  const [fb, totals, steps, completed, batches, daily] = await Promise.all([
+  const [fb, totals, steps, completed, batches, daily, perStep, extras] = await Promise.all([
     env.DB.prepare('SELECT count(*) AS n, avg(f.rating) AS rating, avg(f.recommend) AS recommend FROM feedback f JOIN learners l ON l.id = f.learner_id WHERE l.sponsor_id = ?').bind(s.id).first<{ n: number; rating: number | null; recommend: number | null }>(),
     env.DB.prepare('SELECT count(*) AS codes, sum(redeemed_at IS NOT NULL) AS redeemed FROM codes WHERE sponsor_id = ?').bind(s.id).first<{ codes: number; redeemed: number | null }>(),
     // learners per module who finished every step of it
@@ -50,15 +50,22 @@ async function sponsorStats(env: Env, s: { id: string; name: string; logo_url: s
         FROM progress p JOIN learners l ON l.id = p.learner_id WHERE l.sponsor_id = ? AND p.item IN (${REQUIRED.map(() => '?').join(',')}) GROUP BY m, p.learner_id
       ) GROUP BY m`).bind(s.id, ...REQUIRED).all<{ m: string; n: number }>(),
     env.DB.prepare(FINISHED_SQL).bind(...REQUIRED, s.id).first<{ n: number }>(),
-    env.DB.prepare('SELECT batch, count(*) AS codes, sum(redeemed_at IS NOT NULL) AS redeemed, min(created_at) AS created FROM codes WHERE sponsor_id = ? GROUP BY batch ORDER BY created DESC').bind(s.id).all<{ batch: string | null; codes: number; redeemed: number | null; created: number }>(),
+    env.DB.prepare('SELECT batch, count(*) AS codes, sum(redeemed_at IS NOT NULL) AS redeemed, min(created_at) AS created, max(expires_at) AS expires, sum(revoked_at IS NOT NULL) AS revoked FROM codes WHERE sponsor_id = ? GROUP BY batch ORDER BY created DESC').bind(s.id).all<{ batch: string | null; codes: number; redeemed: number | null; created: number; expires: number | null; revoked: number | null }>(),
     env.DB.prepare(`SELECT date(redeemed_at, 'unixepoch') AS d, count(*) AS n FROM codes WHERE sponsor_id = ? AND redeemed_at >= ? GROUP BY d ORDER BY d`).bind(s.id, since).all<{ d: string; n: number }>(),
+    // how many learners reached each single step: shows where people stop
+    env.DB.prepare(`SELECT p.item, count(*) AS n FROM progress p JOIN learners l ON l.id = p.learner_id WHERE l.sponsor_id = ? AND p.item IN (${REQUIRED.map(() => '?').join(',')}) GROUP BY p.item`).bind(s.id, ...REQUIRED).all<{ item: string; n: number }>(),
+    // learners who finished each short course
+    Promise.all(COURSE_IDS.map((id) => { const items = courseItems(id); return env.DB.prepare(`SELECT count(*) AS n FROM (SELECT p.learner_id FROM progress p JOIN learners l ON l.id = p.learner_id WHERE l.sponsor_id = ? AND p.item IN (${items.map(() => '?').join(',')}) GROUP BY p.learner_id HAVING count(*) = ${items.length})`).bind(s.id, ...items).first<{ n: number }>(); })),
   ]);
+  const reached = Object.fromEntries(perStep.results.map((r) => [r.item, r.n]));
   const byModule = Object.fromEntries(steps.results.map((r) => [r.m, r.n]));
   return {
     name: s.name, logoUrl: s.logo_url,
     codes: totals?.codes ?? 0, redeemed: totals?.redeemed ?? 0, completed: completed?.n ?? 0,
     steps: MODULES.map((m) => ({ item: `Module ${m.id}: ${m.title}`, learners: byModule[`m${m.id}`] ?? 0 })),
-    batches: batches.results.map((b) => ({ batch: b.batch ?? '', codes: b.codes, redeemed: b.redeemed ?? 0, created: day(b.created) })),
+    batches: batches.results.map((b) => ({ batch: b.batch ?? '', codes: b.codes, redeemed: b.redeemed ?? 0, created: day(b.created), validUntil: day(b.expires), withdrawn: b.revoked ?? 0 })),
+    funnel: REQUIRED.map((item) => ({ item, learners: reached[item] ?? 0 })),
+    courses: COURSE_IDS.map((id, i) => ({ id, title: COURSES[id].title, completed: extras[i]?.n ?? 0 })),
     daily: daily.results,
     feedback: { answers: fb?.n ?? 0, rating: fb?.rating ? Math.round(fb.rating * 10) / 10 : null, recommend: fb?.n ? Math.round((fb.recommend ?? 0) * 100) : null },
     welcome: s.welcome ?? null,
@@ -72,6 +79,25 @@ sponsor.get('/:token', async (c) => {
   const s = await findByToken(c);
   return s ? c.json(await sponsorStats(c.env, s)) : c.json({ error: 'This dashboard link is not valid.' }, 404);
 });
+/** The numbers of the dashboard as a spreadsheet file, for the sponsor's own CSR reporting. */
+sponsor.get('/:token/report.csv', async (c) => {
+  const s = await findByToken(c);
+  if (!s) return c.json({ error: 'This dashboard link is not valid.' }, 404);
+  const d = await sponsorStats(c.env, s);
+  const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '');
+  const rows: [string, string | number, string?][] = [
+    ['Sponsor', d.name], ['Report date', new Date().toISOString().slice(0, 10)],
+    ['Codes issued', d.codes], ['Codes used (learners started)', d.redeemed, pct(d.redeemed, d.codes)],
+    ['Learners who finished the course', d.completed, pct(d.completed, d.redeemed)],
+    ...d.steps.map((x): [string, number, string] => [`Finished ${x.item}`, x.learners, pct(x.learners, d.redeemed)]),
+    ...d.funnel.map((x): [string, number, string] => { const [m, step] = x.item.split('.'); return [`Reached module ${m.slice(1)}, step: ${step}`, x.learners, pct(x.learners, d.redeemed)]; }),
+    ...d.courses.map((x): [string, number, string] => [`Finished short course: ${x.title}`, x.completed, pct(x.completed, d.redeemed)]),
+    ['Survey answers', d.feedback.answers], ['Average rating (1 to 5)', d.feedback.rating ?? ''], ['Would recommend', d.feedback.recommend == null ? '' : `${d.feedback.recommend}%`],
+  ];
+  const lines = ['measure,value,share of learners who started', ...rows.map((r) => r.map(csvCell).join(','))];
+  return new Response('\uFEFF' + lines.join('\n') + '\n', { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="report-${s.id}.csv"`, 'cache-control': 'no-store' } });
+});
+
 sponsor.get('/:token/codes.csv', async (c) => {
   const s = await findByToken(c);
   return s ? codesCsv(c.env, s.id) : c.json({ error: 'This dashboard link is not valid.' }, 404);
@@ -96,6 +122,14 @@ admin.get('/sponsors', async (c) => {
   ).all<{ id: string; name: string; logo_url: string | null; dashboard_token: string; welcome: string | null; email: string | null; codes: number; redeemed: number; completed: number }>();
   return c.json({ sponsors: rows.results.map((r) => ({ id: r.id, name: r.name, logoUrl: r.logo_url, dashboardToken: r.dashboard_token, welcome: r.welcome, email: r.email, codes: r.codes, redeemed: r.redeemed, completed: r.completed })) });
 });
+
+/** "2027-03-31" -> the last second of that day (UTC). null for no date, undefined when the date is wrong or already past. */
+function lastSecondOf(date: string | null | undefined): number | null | undefined {
+  if (!date) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+  const t = Math.floor(Date.parse(`${date}T23:59:59Z`) / 1000);
+  return Number.isFinite(t) && t > Date.now() / 1000 ? t : undefined;
+}
 
 const cleanLogo = (v: unknown) => { const s = String(v ?? '').trim(); return /^https:\/\/\S{4,500}$/.test(s) || /^\/sponsors\/[\w.-]{1,80}$/.test(s) ? s : null; };
 
@@ -124,20 +158,48 @@ admin.put('/sponsors/:id', async (c) => {
 
 admin.post('/sponsors/:id/codes', async (c) => {
   const id = c.req.param('id');
-  const body = await c.req.json<{ count?: number }>().catch(() => ({} as { count?: number }));
+  const body = await c.req.json<{ count?: number; validUntil?: string }>().catch(() => ({} as { count?: number; validUntil?: string }));
   const count = Number(body.count);
+  const expires = lastSecondOf(body.validUntil);
+  if (expires === undefined) return c.json({ error: 'The last day must be a date in the future.' }, 400);
   if (!Number.isInteger(count) || count < 1 || count > MAX_CODES_PER_REQUEST) return c.json({ error: `Choose between 1 and ${MAX_CODES_PER_REQUEST} codes at a time.` }, 400);
   if (!(await c.env.DB.prepare('SELECT 1 FROM sponsors WHERE id = ?').bind(id).first())) return c.json({ error: 'Sponsor not found.' }, 404);
   const batch = `${new Date().toISOString().slice(0, 10)}-${token().slice(0, 4)}`;
   const codes = new Set<string>();
   while (codes.size < count) codes.add(makeCode());
   const list = [...codes], statements = [];
-  for (let i = 0; i < list.length; i += 30) {   // 30 rows x 3 values stays under D1's limit of 100 values per statement
-    const chunk = list.slice(i, i + 30);
-    statements.push(c.env.DB.prepare(`INSERT INTO codes (code, sponsor_id, batch) VALUES ${chunk.map(() => '(?, ?, ?)').join(', ')}`).bind(...chunk.flatMap((code) => [code, id, batch])));
+  for (let i = 0; i < list.length; i += 24) {   // 24 rows x 4 values stays under D1's limit of 100 values per statement
+    const chunk = list.slice(i, i + 24);
+    statements.push(c.env.DB.prepare(`INSERT INTO codes (code, sponsor_id, batch, expires_at) VALUES ${chunk.map(() => '(?, ?, ?, ?)').join(', ')}`).bind(...chunk.flatMap((code) => [code, id, batch, expires])));
   }
   await c.env.DB.batch(statements);
   return c.json({ batch, count });
+});
+
+/** One sponsor's batches, with how many codes are used, their last day and how many were withdrawn. */
+admin.get('/sponsors/:id/batches', async (c) => {
+  const rows = await c.env.DB.prepare('SELECT batch, count(*) AS codes, sum(redeemed_at IS NOT NULL) AS redeemed, min(created_at) AS created, max(expires_at) AS expires, sum(revoked_at IS NOT NULL) AS revoked FROM codes WHERE sponsor_id = ? GROUP BY batch ORDER BY created DESC')
+    .bind(c.req.param('id')).all<{ batch: string | null; codes: number; redeemed: number | null; created: number; expires: number | null; revoked: number | null }>();
+  return c.json({ batches: rows.results.map((b) => ({ batch: b.batch ?? '', codes: b.codes, redeemed: b.redeemed ?? 0, created: day(b.created), validUntil: day(b.expires), withdrawn: b.revoked ?? 0 })) });
+});
+
+/**
+ * Changes a batch: `validUntil` sets or clears the last day unused codes can be started;
+ * `withdrawn` true withdraws every unused code, false puts them back. Codes already in use are never touched.
+ */
+admin.put('/sponsors/:id/batches/:batch', async (c) => {
+  const body = await c.req.json<{ validUntil?: string | null; withdrawn?: boolean }>().catch(() => ({} as { validUntil?: string | null; withdrawn?: boolean }));
+  const where = 'sponsor_id = ? AND batch = ? AND redeemed_at IS NULL', keys = [c.req.param('id'), c.req.param('batch')];
+  let changed = 0;
+  if (body.validUntil !== undefined) {
+    const expires = body.validUntil ? lastSecondOf(body.validUntil) : null;
+    if (expires === undefined) return c.json({ error: 'The last day must be a date in the future.' }, 400);
+    changed += (await c.env.DB.prepare(`UPDATE codes SET expires_at = ? WHERE ${where}`).bind(expires, ...keys).run()).meta.changes ?? 0;
+  }
+  if (typeof body.withdrawn === 'boolean') {
+    changed += (await c.env.DB.prepare(`UPDATE codes SET revoked_at = ? WHERE ${where}`).bind(body.withdrawn ? Math.floor(Date.now() / 1000) : null, ...keys).run()).meta.changes ?? 0;
+  }
+  return c.json({ ok: true, changed });
 });
 
 admin.get('/requests', async (c) => {

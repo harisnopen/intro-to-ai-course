@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, ApiError } from '../api';
 import { MiraStage, type MiraHandle } from '../components/Mira';
 import { speak, type Speaking } from '../components/speech';
-import { Back } from '../components/ui';
+import { Back, Link } from '../components/ui';
 import { ROLEPLAYS, type RoleplayId } from '../shared/course';
 import type { PageProps } from '../main';
 import { lang, speechLocale, t } from '../i18n';
@@ -123,10 +123,19 @@ export function Talk({ me, setMe }: PageProps) {
     try { r.start(); } catch { setPhase('idle'); }
   }
 
-  async function mic() {
+  const [asking, setAsking] = useState(false);   // the agreement to send the microphone sound to ElevenLabs
+  const agreed = () => { try { return localStorage.getItem('voiceOk') === '1'; } catch { return false; } };
+  function agree(yes: boolean) {
+    setAsking(false);
+    if (yes) { try { localStorage.setItem('voiceOk', '1'); } catch { /* asked again next time */ } void mic(true); }
+    else { setLiveOff('live'); if (canHear()) hearOnce(); }
+  }
+
+  async function mic(ok = false) {
     if (liveOn) { quiet(); return; }                       // tap again to end a live conversation
     if (phase === 'listening') { ear.current?.stop(); return; }
     if (phase === 'connecting' || phase === 'thinking') return;
+    if (!liveOff && !ok && !agreed()) { setAsking(true); return; }
     if (!liveOff && await startLive()) return;
     if (canHear()) hearOnce(); else setError('Speaking is not supported in this browser. Type your message below, or try Chrome or Safari.');
   }
@@ -155,7 +164,7 @@ export function Talk({ me, setMe }: PageProps) {
       <div class="row">
         <MiraStage class="grow" closeup handle={(h) => { mira.current = h; }} status={status}>
           <div class="talkbar">
-            <button class={`mic ${liveOn || phase === 'listening' ? 'live' : ''} ${phase === 'connecting' || phase === 'thinking' ? 'busy' : ''}`} onClick={mic}
+            <button class={`mic ${liveOn || phase === 'listening' ? 'live' : ''} ${phase === 'connecting' || phase === 'thinking' ? 'busy' : ''}`} onClick={() => mic()}
               aria-label={liveOn ? 'End the conversation' : phase === 'listening' ? 'Stop listening' : 'Start talking'} aria-pressed={liveOn || phase === 'listening'}>
               {liveOn
                 ? <svg width="30" height="30" viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2" fill="currentColor" /></svg>
@@ -175,6 +184,12 @@ export function Talk({ me, setMe }: PageProps) {
               {phase === 'thinking' && <div class="bubble muted">…</div>}
               {tip && <div class="bubble" style={{ background: 'var(--accent-tint)', maxWidth: '100%' }}><b>Mira's tip.</b> {tip}</div>}
             </div>
+            {asking && (
+              <div class="privacy" role="alertdialog" aria-label="Live voice" style={{ flexDirection: 'column' }}>
+                <span><b>Before you talk to Mira live.</b> Your microphone sound is sent to our voice provider, ElevenLabs, during the conversation, and it may keep a recording. Do not say private details. You can also type or tap to talk without this. <Link to="/legal/privacy">Privacy policy</Link></span>
+                <div class="row" style={{ gap: '8px' }}><button class="btn" onClick={() => agree(true)}>I agree, start talking</button><button class="btn ghost" onClick={() => agree(false)}>No thanks</button></div>
+              </div>
+            )}
             {error && <p class="error" role="alert">{error}</p>}
             {liveOff && liveOff !== 'live' && <p class="muted" style={{ fontSize: '14px' }}>{liveOff}</p>}
             <form class="row" style={{ gap: '10px', marginTop: 'auto', flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); const t = text; setText(''); turn(t); }}>

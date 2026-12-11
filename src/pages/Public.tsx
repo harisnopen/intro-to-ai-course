@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../api';
 import { MiraStage, type MiraHandle } from '../components/Mira';
 import { speak, type Speaking } from '../components/speech';
-import { Brand, Link } from '../components/ui';
+import { Brand, LangSwitch, LegalLinks, Link } from '../components/ui';
 import { MODULES } from '../shared/course';
 
-const DEMO = "Hello. I'm Mira. I guide your customers through six short modules, answer their questions, and cheer them on to their certificate.";
+const DEMO = t("Hello. I'm Mira. I guide your customers through six short modules, answer their questions, and cheer them on to their certificate.");
 
 export function Companies() {
   const [contact, setContact] = useState<{ email: string | null; price: string | null }>({ email: null, price: null });
@@ -34,7 +34,7 @@ export function Companies() {
 
   return (
     <div class="page">
-      <div class="top" style={{ justifyContent: 'space-between' }}><Brand /><Link to="/" class="btn ghost">I have a code</Link></div>
+      <div class="top" style={{ justifyContent: 'space-between' }}><Brand /><div class="row" style={{ gap: '16px', alignItems: 'center' }}><LangSwitch /><Link to="/sponsor" class="plain">Sponsor sign-in</Link><Link to="/" class="btn ghost">I have a code</Link></div></div>
 
       <div class="row hero" style={{ alignItems: 'center', gap: '48px', padding: '24px 0' }}>
         <div class="col grow" style={{ gap: '20px' }}>
@@ -67,7 +67,7 @@ export function Companies() {
         </div>
         <div class="card grow">
           <h2 style={{ fontSize: '22px' }}>Pricing</h2>
-          <p style={{ fontSize: '17px' }}>{contact.price || '[YOUR PRICE PER CODE AND VOLUME DISCOUNTS]'}</p>
+          <p style={{ fontSize: '17px' }}><span data-keep>{contact.price || '[YOUR PRICE PER CODE AND VOLUME DISCOUNTS]'}</span></p>
           <p class="muted" style={{ fontSize: '15px' }}>Codes never expire for the learner once used. Every package includes your logo, a welcome message in your name, the launch kit and the impact report.</p>
           {contact.email && <p>Or write to us: <a href={`mailto:${contact.email}`}>{contact.email}</a></p>}
         </div>
@@ -76,7 +76,7 @@ export function Companies() {
       <form id="request" class="card" onSubmit={submit}>
         <h2 style={{ fontSize: '22px' }}>Request codes</h2>
         {sent
-          ? <p role="status" style={{ fontSize: '17px' }}>Thank you. We have your request and will reply by email{contact.email ? ` from ${contact.email}` : ''}.</p>
+          ? <p role="status" style={{ fontSize: '17px' }}>{contact.email ? t('Thank you. We have your request and will reply by email from {email}.', { email: contact.email }) : 'Thank you. We have your request and will reply by email.'}</p>
           : <>
             <div class="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
               <div class="col" style={{ gap: '6px' }}><label for="rc" style={{ fontSize: '14px', fontWeight: 600 }}>Company</label><input id="rc" class="field" required maxLength={120} autocomplete="organization" value={form.company} onInput={set('company')} /></div>
@@ -89,6 +89,7 @@ export function Companies() {
             <button class="btn" style={{ alignSelf: 'flex-start' }} disabled={busy}>{busy ? 'Sending' : 'Send request'}</button>
           </>}
       </form>
+      <LegalLinks />
     </div>
   );
 }

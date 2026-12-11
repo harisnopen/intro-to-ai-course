@@ -295,3 +295,14 @@ a.ready { display: flex; align-items: center; gap: 14px; text-decoration: none; 
   .cert2 { max-width: 255mm; margin: 0 auto; } .cert2 .sheet { border: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 .privacy { display: flex; gap: 12px; align-items: flex-start; background: #D7F5E6; color: var(--good-ink); border-radius: 14px; padding: 14px 16px; font-size: 15px; line-height: 1.5; } .privacy svg { flex: none; margin-top: 1px; }
+
+/* legal pages, code card, small footers */
+.legal { gap: 22px; } .legal h1 { font-size: 32px; } .legal h2 { font-size: 19px; margin-bottom: 8px; } .legal p, .legal li { line-height: 1.6; color: #1F2937; } .legal p { margin: 0; }
+.legal ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.legal-links { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; } .legal-links a { color: var(--muted); padding: 8px 0; }
+.codecard { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; background: var(--accent-soft); border: 1px solid #D5D4FB; border-radius: 18px; padding: 18px 22px; }
+.codecard code { font: 600 22px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em; }
+.codecard.compact { flex-direction: column; align-items: stretch; padding: 14px; gap: 10px; border-radius: 14px; } .codecard.compact code { font-size: 16px; }
+.codecard.compact .btn { min-height: 44px; padding: 0 12px; font-size: 14px; flex: 1 1 auto; }
+.btn.danger { background: #B42318; color: #fff; }
+details.help summary { cursor: pointer; font-size: 14px; font-weight: 500; color: var(--accent-ink); padding: 8px 0; }

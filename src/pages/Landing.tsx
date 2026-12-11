@@ -1,6 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import { api } from '../api';
-import { Brand, LangSwitch, Link } from '../components/ui';
+import { Brand, LangSwitch, LegalLinks, Link } from '../components/ui';
 import { lang } from '../i18n';
 import { MiraStage, type MiraHandle } from '../components/Mira';
 import { speak, type Speaking } from '../components/speech';
@@ -52,6 +52,7 @@ export function Landing({ onIn }: { onIn: (me: Me) => void }) {
             </div>
             {error && <p class="error" role="alert">{error}</p>}
             <p id="code-help" class="muted" style={{ fontSize: '14px' }}>Your code came from the company that gifted you this course. No payment, no card. Use the same code to come back on any device.</p>
+            <details class="help"><summary>Lost your code?</summary><p class="muted" style={{ fontSize: '14px' }}>We do not know who you are, so we cannot look it up. If you are still signed in on another device, open the course there: your code is shown in the menu. Otherwise ask the company that gave it to you for a new one. A new code starts from the beginning.</p></details>
           </form>
         </div>
 
@@ -84,6 +85,7 @@ export function Landing({ onIn }: { onIn: (me: Me) => void }) {
         </div>
         <Link to="/companies" class="btn">See how it works</Link>
       </div>
+      <LegalLinks />
     </div>
   );
 }

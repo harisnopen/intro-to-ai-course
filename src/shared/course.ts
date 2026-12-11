@@ -143,6 +143,8 @@ export type PaceId = keyof typeof PACES;
 export interface Prefs { world?: WorldId; goal?: GoalId; pace?: PaceId }
 
 export interface Me {
+  /** The learner's own access code, shown so they can save it. */
+  code: string;
   name: string | null;
   prefs: Prefs;
   sponsor: { name: string; logoUrl: string | null; welcome: string | null };

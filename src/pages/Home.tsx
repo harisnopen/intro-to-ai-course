@@ -1,5 +1,6 @@
 import { api } from '../api';
-import { Brand, LangSwitch, Link, Sponsor } from '../components/ui';
+import { useState } from 'preact/hooks';
+import { Brand, CodeCard, LangSwitch, LegalLinks, Link, Sponsor } from '../components/ui';
 import { Badge, COURSE_LOOK, ReadyBadge } from '../components/Badge';
 import { COURSES, COURSE_IDS, MODULES, REQUIRED, WORLDS, courseItems, coursePath, dailyFor, lessonOf, moduleDone, nextItem, pathFor } from '../shared/course';
 import type { PageProps } from '../main';
@@ -32,6 +33,12 @@ export function Home({ me }: PageProps) {
 
   const today = new Date().toISOString().slice(0, 10), doneToday = me.done.includes(`daily.${today}`), week = weekOf(me.done);
 
+  const [panel, setPanel] = useState<'' | 'code' | 'delete'>('');
+  const [busy, setBusy] = useState(false);
+  async function removeAll() {
+    setBusy(true);
+    try { await api.deleteMe(); try { localStorage.removeItem('firstName'); } catch { /* nothing saved */ } location.assign('/'); } catch { setBusy(false); }
+  }
   async function signOut() { await api.logout().catch(() => {}); try { localStorage.removeItem('firstName'); } catch { /* nothing saved */ } location.assign('/'); }
 
   return (
@@ -50,10 +57,23 @@ export function Home({ me }: PageProps) {
       <div class="foot">
         <div class="mine">
           <Link to="/welcome" class="plain">Change my choices</Link>
+          <button class="plain" onClick={() => setPanel(panel === 'code' ? '' : 'code')} aria-expanded={panel === 'code'}>My access code</button>
           <button class="plain" onClick={signOut}>Sign out on this device</button>
+          <button class="plain" onClick={() => setPanel(panel === 'delete' ? '' : 'delete')} aria-expanded={panel === 'delete'}>Delete my data</button>
           <LangSwitch />
         </div>
+        {panel === 'code' && <CodeCard code={me.code} compact />}
+        {panel === 'delete' && (
+          <div class="codecard compact" role="alertdialog" aria-label="Delete my data">
+            <span style={{ fontSize: '14px' }}><b>Delete everything saved about you?</b> Your progress, badges and certificate will be gone for good. This cannot be undone.</span>
+            <div class="row" style={{ gap: '8px' }}>
+              <button class="btn danger" disabled={busy} onClick={removeAll}>Yes, delete it all</button>
+              <button class="btn ghost" onClick={() => setPanel('')}>Keep my data</button>
+            </div>
+          </div>
+        )}
         {me.sponsor.name && <div class="by"><Sponsor me={me} /></div>}
+        <LegalLinks />
       </div>
     </div></nav>
     <div class="page">

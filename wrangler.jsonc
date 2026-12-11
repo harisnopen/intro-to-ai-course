@@ -33,6 +33,12 @@
     "ELEVENLABS_AGENT_ID": "",
     "TALK_DAILY_CAP": "5",
     // The page for companies: where to write to, and a line about price. Leave empty to hide.
+    // One access code is for one person: how many devices can be signed in with it at once.
+    "MAX_DEVICES": "3",
+    // Who runs the site, shown on the privacy and terms pages (`npm run set -- legalName "..."` and so on).
+    "LEGAL_NAME": "",
+    "LEGAL_ADDRESS": "",
+    "PRIVACY_EMAIL": "",
     "SALES_EMAIL": "",
     // Sender for sponsor sign-in emails, e.g. "Intro to AI <hello@yourdomain.com>" (`npm run email` sets it).
     "MAIL_FROM": "",

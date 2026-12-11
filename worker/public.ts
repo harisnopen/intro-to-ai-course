@@ -45,7 +45,7 @@ open.post('/request', async (c) => {
   return c.json({ ok: true, contact: c.env.SALES_EMAIL || null });
 });
 
-open.get('/contact', (c) => c.json({ email: c.env.SALES_EMAIL || null, price: c.env.PRICE_NOTE || null }));
+open.get('/contact', (c) => c.json({ email: c.env.SALES_EMAIL || null, price: c.env.PRICE_NOTE || null, legalName: c.env.LEGAL_NAME || null, legalAddress: c.env.LEGAL_ADDRESS || null, privacyEmail: c.env.PRIVACY_EMAIL || c.env.SALES_EMAIL || null }));
 
 /**
  * Sponsor sign-in: emails a one-time link to the address saved for a sponsor.

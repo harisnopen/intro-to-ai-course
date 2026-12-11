@@ -33,9 +33,15 @@ export interface Env {
   MAIL_FROM?: string;
   /** Set to "1" in .dev.vars to get canned AI answers without a Cloudflare login. */
   MOCK_AI?: string;
+  /** How many devices one access code can be signed in on at once. Signing in on one more signs out the oldest. */
+  MAX_DEVICES?: string;
+  /** Who runs the site, shown on the privacy and terms pages. */
+  LEGAL_NAME?: string;
+  LEGAL_ADDRESS?: string;
+  PRIVACY_EMAIL?: string;
 }
 
-type Learner = { id: string; name: string | null; prefs: string; sponsor_id: string };
+type Learner = { id: string; code: string; prefs: string; sponsor_id: string };
 type App = { Bindings: Env; Variables: { learner: Learner } };
 const app = new Hono<App>();
 
@@ -89,6 +95,7 @@ async function loadMe(env: Env, l: Learner): Promise<Me> {
     return [id, last && steps.every((i) => items.includes(i)) ? day(last) : null];
   })) as Record<CourseId, string | null>;
   return {
+    code: l.code,
     name: null,   // names are never kept on the server; a first name, if given, stays in the learner's browser
     prefs: JSON.parse(l.prefs || '{}'),
     sponsor: { name: sponsor?.name ?? '', logoUrl: sponsor?.logo_url ?? null, welcome: sponsor?.welcome ?? null },
@@ -116,17 +123,23 @@ app.post('/api/redeem', async (c) => {
   ).bind(ip, minute).first<{ count: number }>();
   if ((tries?.count ?? 0) > REDEEMS_PER_MINUTE) return c.json({ error: 'Too many tries. Wait a minute and try again.' }, 429);
 
+  // addresses are only needed for a minute to stop guessing: older rows are removed
+  c.executionCtx.waitUntil(c.env.DB.prepare('DELETE FROM redeem_attempts WHERE minute < ?').bind(minute - 60).run());
+
   const body = await c.req.json<{ code?: string }>().catch(() => ({} as { code?: string }));
   const code = normaliseCode(String(body.code ?? ''));
   if (!code) return c.json({ error: 'A code has 12 letters and numbers. Check the card or email from your sponsor.' }, 400);
 
-  const row = await c.env.DB.prepare('SELECT code, sponsor_id FROM codes WHERE code = ?').bind(code).first<{ code: string; sponsor_id: string }>();
+  const row = await c.env.DB.prepare('SELECT code, sponsor_id, expires_at, revoked_at FROM codes WHERE code = ?').bind(code).first<{ code: string; sponsor_id: string; expires_at: number | null; revoked_at: number | null }>();
   if (!row) return c.json({ error: "We can't find that code. Check it and try again." }, 404);
 
   // First use creates the learner; later uses on any device return to the same one.
-  let learner = await c.env.DB.prepare('SELECT id, name, prefs, sponsor_id FROM learners WHERE code = ?').bind(code).first<Learner>();
+  let learner = await c.env.DB.prepare('SELECT id, code, prefs, sponsor_id FROM learners WHERE code = ?').bind(code).first<Learner>();
   if (!learner) {
-    learner = { id: crypto.randomUUID(), name: null, prefs: '{}', sponsor_id: row.sponsor_id };
+    // a code that was never started can be withdrawn or past its last day; one already in use keeps working
+    if (row.revoked_at) return c.json({ error: 'This code has been withdrawn. Ask the company that gave it to you for a new one.' }, 403);
+    if (row.expires_at && row.expires_at < now()) return c.json({ error: 'This code is no longer valid because its campaign has ended. Ask the company that gave it to you.' }, 403);
+    learner = { id: crypto.randomUUID(), code, prefs: '{}', sponsor_id: row.sponsor_id };
     await c.env.DB.batch([
       c.env.DB.prepare('INSERT INTO learners (id, code, sponsor_id) VALUES (?, ?, ?)').bind(learner.id, code, row.sponsor_id),
       c.env.DB.prepare('UPDATE codes SET redeemed_at = ? WHERE code = ? AND redeemed_at IS NULL').bind(now(), code),
@@ -136,6 +149,12 @@ app.post('/api/redeem', async (c) => {
   const token = crypto.randomUUID() + crypto.randomUUID();
   await c.env.DB.prepare('INSERT INTO sessions (token_hash, learner_id, expires_at) VALUES (?, ?, ?)')
     .bind(await sha256(token), learner.id, now() + SESSION_DAYS * 86400).run();
+  // One code is for one person: only the newest few devices stay signed in.
+  const devices = Math.max(1, Number(c.env.MAX_DEVICES ?? '3') || 3);
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now()),
+    c.env.DB.prepare('DELETE FROM sessions WHERE learner_id = ? AND token_hash NOT IN (SELECT token_hash FROM sessions WHERE learner_id = ? ORDER BY expires_at DESC, rowid DESC LIMIT ?)').bind(learner.id, learner.id, devices),
+  ]);
   setCookie(c, 'sid', token, { httpOnly: true, secure: true, sameSite: 'Lax', path: '/', maxAge: SESSION_DAYS * 86400 });
   return c.json(await loadMe(c.env, learner));
 });
@@ -145,7 +164,7 @@ app.use('/api/*', async (c, next) => {
   const token = getCookie(c, 'sid');
   const learner = token
     ? await c.env.DB.prepare(
-        'SELECT l.id, l.name, l.prefs, l.sponsor_id FROM sessions s JOIN learners l ON l.id = s.learner_id WHERE s.token_hash = ? AND s.expires_at > ?',
+        'SELECT l.id, l.code, l.prefs, l.sponsor_id FROM sessions s JOIN learners l ON l.id = s.learner_id WHERE s.token_hash = ? AND s.expires_at > ?',
       ).bind(await sha256(token), now()).first<Learner>()
     : null;
   if (!learner) return c.json({ error: 'Please enter your access code.' }, 401);
@@ -170,6 +189,21 @@ app.put('/api/me', async (c) => {
   // only the three choices are saved; a name sent by an older copy of the app is ignored
   await c.env.DB.prepare('UPDATE learners SET prefs = ? WHERE id = ?').bind(JSON.stringify(prefs), l.id).run();
   return c.json(await loadMe(c.env, { ...l, prefs: JSON.stringify(prefs) }));
+});
+
+/** "Delete my data": removes the learner and everything saved about them. The code can then be started afresh. */
+app.delete('/api/me', async (c) => {
+  const l = c.get('learner');
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM progress WHERE learner_id = ?').bind(l.id),
+    c.env.DB.prepare('DELETE FROM activity WHERE learner_id = ?').bind(l.id),
+    c.env.DB.prepare('DELETE FROM ai_usage WHERE learner_id = ?').bind(l.id),
+    c.env.DB.prepare('DELETE FROM feedback WHERE learner_id = ?').bind(l.id),
+    c.env.DB.prepare('DELETE FROM sessions WHERE learner_id = ?').bind(l.id),
+    c.env.DB.prepare('DELETE FROM learners WHERE id = ?').bind(l.id),
+  ]);
+  deleteCookie(c, 'sid', { path: '/' });
+  return c.json({ ok: true });
 });
 
 app.post('/api/progress', async (c) => {

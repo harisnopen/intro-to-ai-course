@@ -21,6 +21,8 @@ import { setMiraBadge } from './components/Mira';
 import { Course } from './pages/Course';
 import { SponsorEnter, SponsorLogin } from './pages/SponsorLogin';
 import { isCourse } from './shared/course';
+import { Legal } from './pages/Legal';
+import { isLegalPage } from './shared/legal';
 
 export interface PageProps { me: Me; setMe: (me: Me) => void }
 
@@ -70,6 +72,7 @@ function Root() {
   useEffect(() => onRoute(setPath), []);
   const [, first, second, third] = path.split('/');
   if (first === 'admin') return <Admin />;
+  if (first === 'legal' && isLegalPage(second)) return <Legal key={second} page={second} />;
   if (first === 'companies') return <Companies />;
   if (first === 'verify' && second) return <Verify id={second} course={third} />;
   if (first === 'sponsor' && !second) return <SponsorLogin />;

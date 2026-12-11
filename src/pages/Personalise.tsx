@@ -3,7 +3,7 @@ import { speak, type Speaking } from '../components/speech';
 import { api } from '../api';
 import { go } from '../router';
 import { MiraHead } from '../components/Mira';
-import { Brand, Sponsor } from '../components/ui';
+import { Brand, CodeCard, Sponsor } from '../components/ui';
 import { GOALS, PACES, WORLDS, type GoalId, type PaceId, type WorldId } from '../shared/course';
 import type { PageProps } from '../main';
 import { t } from '../i18n';
@@ -53,6 +53,7 @@ export function Personalise({ me, setMe }: PageProps) {
         <h1 style={{ fontSize: '34px' }}>Make it yours</h1>
         <p class="muted" style={{ fontSize: '17px' }}>A few quick choices. Mira uses them to pick your examples, your focus and your pace. You can change them any time.</p>
       </div>
+      <CodeCard code={me.code} />
       <div class="row">
         <div class="card" style={{ flex: '3 1 480px', gap: '26px' }}>
           <div class="col" style={{ gap: '8px' }}>

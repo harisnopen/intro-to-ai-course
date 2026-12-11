@@ -1,6 +1,7 @@
 // Printable pages for a sponsor: the one-page impact report and the poster from the launch kit.
 import { useEffect, useState } from 'preact/hooks';
-import type { Stats } from './SponsorDash';
+import { moduleLabel, type Stats } from './SponsorDash';
+import { locale, t } from '../i18n';
 
 const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : '0%');
 // The certificate prints landscape; these two print upright.
@@ -27,7 +28,7 @@ export function Report({ token }: { token: string }) {
   if (error) return <div class="page narrow"><p class="error">{error}</p></div>;
   if (!s) return <div class="page" aria-busy="true" />;
   const top = Math.max(1, s.redeemed, ...s.steps.map((x) => x.learners));
-  const today = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  const today = new Date().toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
   return (
     <div class="page narrow">
       <Portrait />
@@ -38,19 +39,19 @@ export function Report({ token }: { token: string }) {
       <div class="poster" style={{ gap: '22px' }}>
         <Header s={s} />
         <div class="col" style={{ gap: '6px' }}>
-          <span class="eyebrow">Impact report · {today}</span>
-          <h1 style={{ fontSize: '34px', lineHeight: 1.15, letterSpacing: 0 }}>{s.name} gave {s.redeemed} {s.redeemed === 1 ? 'person' : 'people'} a start with AI</h1>
+          <span class="eyebrow">{t('Impact report · {date}', { date: today })}</span>
+          <h1 style={{ fontSize: '34px', lineHeight: 1.15, letterSpacing: 0 }}>{t(s.redeemed === 1 ? '{name} gave one person a start with AI' : '{name} gave {n} people a start with AI', { name: s.name, n: s.redeemed })}</h1>
         </div>
         <div class="tiles" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
           <div class="tile"><span>Codes issued</span><b>{s.codes}</b></div>
           <div class="tile"><span>Codes used</span><b>{s.redeemed}</b><small>{pct(s.redeemed, s.codes)}</small></div>
-          <div class="tile"><span>Finished the course</span><b>{s.completed}</b><small>{pct(s.completed, s.redeemed)} of starters</small></div>
-          <div class="tile"><span>Learner rating</span><b>{s.feedback.rating ?? '–'}</b><small>{s.feedback.answers ? `out of 5, from ${s.feedback.answers} answers` : 'no answers yet'}</small></div>
+          <div class="tile"><span>Finished the course</span><b>{s.completed}</b><small>{t('{p} of starters', { p: pct(s.completed, s.redeemed) })}</small></div>
+          <div class="tile"><span>Learner rating</span><b>{s.feedback.rating ?? '–'}</b><small>{s.feedback.answers ? t('out of 5, from {n} answers', { n: s.feedback.answers }) : 'no answers yet'}</small></div>
         </div>
         <div class="col" style={{ gap: '10px' }}>
           <h2 style={{ fontSize: '18px' }}>Learners who finished each module</h2>
           {s.steps.map((f) => (
-            <div class="hbar"><span class="l">{f.item}</span><span class="track"><i style={{ width: `${(f.learners / top) * 100}%`, printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} /></span><span class="v">{f.learners}<small> · {pct(f.learners, s.redeemed)}</small></span></div>
+            <div class="hbar"><span class="l">{moduleLabel(f.item)}</span><span class="track"><i style={{ width: `${(f.learners / top) * 100}%`, printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} /></span><span class="v">{f.learners}<small> · {pct(f.learners, s.redeemed)}</small></span></div>
           ))}
         </div>
         {s.feedback.recommend !== null && <p style={{ fontSize: '17px' }}><b>{s.feedback.recommend}%</b> of learners who answered would recommend the course to a friend.</p>}

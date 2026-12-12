@@ -5,17 +5,38 @@ import { t } from '../../i18n';
 import { MiraHead } from '../../components/Mira';
 import { COURSES, COURSE_IDS, MODULES } from '../../shared/course';
 import { usableColor } from '../../shared/util';
+import { SponsorDash } from '../SponsorDash';
 import type { Batch, Ctx, SponsorRow } from './api';
 import { Avatar, Bar, Chip, Ic, Search, fullDay, num, pct, shortDay } from './parts';
 
 type Tab = 'codes' | 'brand' | 'access';
 
-export function Sponsors({ ctx, selected }: { ctx: Ctx; selected?: string }) {
+export function Sponsors({ ctx, selected, view }: { ctx: Ctx; selected?: string; view?: string }) {
   const [find, setFind] = useState('');
   const adding = selected === 'new';
   const sorted = [...ctx.sponsors].sort((a, b) => b.redeemed - a.redeemed || a.name.localeCompare(b.name));
   const shown = sorted.filter((s) => s.name.toLowerCase().includes(find.trim().toLowerCase()));
   const current = adding ? undefined : sorted.find((s) => s.id === selected) ?? sorted[0];
+
+  // the sponsor's own dashboard, shown here inside the admin area
+  if (view === 'dashboard' && current && current.id === selected) {
+    const link = `${location.origin}/sponsor/${current.dashboardToken}`;
+    return (
+      <>
+        <header class="ad-top">
+          <div>
+            <button class="ad-btn quiet back" onClick={() => go(`/admin/sponsors/${current.id}`)}><Ic d="back" size={16} />{t('Back to {name}', { name: current.name })}</button>
+            <div class="who big"><Avatar s={current} size={44} /><div class="col" style={{ gap: '2px' }}><h1 data-keep>{current.name}</h1><p class="muted">Their dashboard, exactly as the sponsor sees it</p></div></div>
+          </div>
+          <div class="ad-actions">
+            <button class="ad-btn" onClick={() => ctx.act(() => navigator.clipboard.writeText(link).then(() => t('Dashboard link for {name} copied.', { name: current.name }), () => { throw new Error(t('Could not copy. Open the dashboard and copy its address.')); }))}><Ic d="copy" size={16} />Copy dashboard link</button>
+            <a class="ad-btn" href={`/sponsor/${current.dashboardToken}`} target="_blank" rel="noopener"><Ic d="out" size={16} />Open in a new tab</a>
+          </div>
+        </header>
+        <SponsorDash key={current.dashboardToken} token={current.dashboardToken} embedded />
+      </>
+    );
+  }
 
   return (
     <>
@@ -81,7 +102,7 @@ function One({ ctx, s }: { ctx: Ctx; s: SponsorRow }) {
             <span class="muted small" data-keep>{t('Sponsor since {date}', { date: fullDay(s.since) })}{s.email ? ` · ${t('signs in as {email}', { email: s.email })}` : ` · ${t('no sign-in email yet')}`}</span>
           </div></div>
           <div class="ad-actions">
-            <a class="ad-btn" href={`/sponsor/${s.dashboardToken}`} target="_blank" rel="noopener"><Ic d="out" size={16} />Open their dashboard</a>
+            <button class="ad-btn" onClick={() => go(`/admin/sponsors/${s.id}/dashboard`)}><Ic d="arrow" size={16} />Open their dashboard</button>
             <button class="ad-btn" onClick={() => ctx.act(copy)}><Ic d="copy" size={16} />Copy dashboard link</button>
             <button class="ad-btn" disabled={ctx.busy || s.codes === 0} onClick={() => ctx.act(() => ctx.file(`sponsors/${s.id}/codes.csv`, `codes-${s.id}.csv`))}><Ic d="down" size={16} />All codes</button>
           </div>

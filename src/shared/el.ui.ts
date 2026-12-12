@@ -955,4 +955,7 @@ export const UI: Record<string, string> = {
   "Request not found, or it already became a sponsor.": "Το αίτημα δεν βρέθηκε ή έχει ήδη γίνει χορηγός.",
   "A request can be marked as new or as replied.": "Ένα αίτημα μπορεί να σημειωθεί ως νέο ή ως απαντημένο.",
   "no last day set": "χωρίς τελευταία ημέρα",
+  "Back to {name}": "Πίσω: {name}",
+  "Their dashboard, exactly as the sponsor sees it": "Ο πίνακάς τους, ακριβώς όπως τον βλέπει ο χορηγός",
+  "Open in a new tab": "Άνοιγμα σε νέα καρτέλα",
 };

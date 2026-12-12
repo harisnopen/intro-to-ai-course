@@ -68,7 +68,7 @@ export function Admin({ path }: { path: string }) {
     busy, sponsors, overview, weeks, setWeeks, reload: () => load(),
   };
 
-  const [, , section = '', arg] = path.split('/');
+  const [, , section = '', arg, sub] = path.split('/');
   const fresh = overview?.attention.requests?.count ?? 0, failing = overview?.attention.failing.length ?? 0;
   const items: { to: string; key: string; icon: IconName; name: string; badge?: string; alert?: boolean }[] = [
     { to: '/admin', key: '', icon: 'home', name: 'Overview' },
@@ -96,7 +96,7 @@ export function Admin({ path }: { path: string }) {
       <div class="ad-main">
         {error && <p class="ad-flash bad" role="alert">{error}<button aria-label="Close" onClick={() => setError('')}>×</button></p>}
         {note && <p class="ad-flash" role="status">{note}</p>}
-        {section === 'sponsors' ? <Sponsors ctx={ctx} selected={arg} />
+        {section === 'sponsors' ? <Sponsors ctx={ctx} selected={arg} view={sub} />
           : section === 'inbox' ? <InboxPage ctx={ctx} />
             : section === 'health' ? <HealthPage ctx={ctx} />
               : <Overview ctx={ctx} />}

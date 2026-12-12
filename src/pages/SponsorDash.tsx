@@ -25,7 +25,8 @@ export const moduleLabel = (item: string) => { const [head, ...rest] = item.spli
 
 const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : '0%');
 
-export function SponsorDash({ token }: { token: string }) {
+/** `embedded`: shown inside the admin area, which has its own header, so the page's own header and footer are left out. */
+export function SponsorDash({ token, embedded }: { token: string; embedded?: boolean }) {
   const [s, setS] = useState<Stats | null>(null);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
@@ -37,8 +38,8 @@ export function SponsorDash({ token }: { token: string }) {
     }).catch((e) => setError(e.message));
   }, [token]);
 
-  if (error) return <div class="page narrow"><div class="top"><Brand /></div><div class="card"><h1 style={{ fontSize: '22px' }}>Dashboard not available</h1><p class="muted">{error}</p></div></div>;
-  if (!s) return <div class="page" aria-busy="true" />;
+  if (error) return <div class={embedded ? 'page embedded' : 'page narrow'}>{!embedded && <div class="top"><Brand /></div>}<div class="card"><h1 style={{ fontSize: '22px' }}>Dashboard not available</h1><p class="muted">{error}</p></div></div>;
+  if (!s) return <div class={embedded ? 'page embedded' : 'page'} aria-busy="true" />;
 
   // The journey: learners who finished each module, as a share of the codes that were used.
   const funnel = [{ label: 'Codes used', n: s.redeemed }, ...s.steps.map((x) => ({ label: moduleLabel(x.item), n: x.learners })), { label: 'Finished the whole course', n: s.completed }];
@@ -51,12 +52,12 @@ export function SponsorDash({ token }: { token: string }) {
   const total30 = days.reduce((t, d) => t + d.n, 0);
 
   return (
-    <div class="page">
-      <div class="top" style={{ justifyContent: 'space-between' }}>
+    <div class={embedded ? 'page embedded' : 'page'}>
+      <div class="top" style={{ justifyContent: 'space-between', display: embedded ? 'none' : undefined }}>
         <Brand />
         <div class="row" style={{ gap: '16px', alignItems: 'center' }}><LangSwitch />{s.logoUrl ? <img src={s.logoUrl} alt={s.name} style={{ height: '36px' }} /> : null}</div>
       </div>
-      <div class="col" style={{ gap: '4px' }}>
+      <div class="col" style={{ gap: '4px', display: embedded ? 'none' : undefined }}>
         <span class="eyebrow">Sponsor dashboard</span>
         <h1 style={{ fontSize: '30px' }}>{s.name}</h1>
         <p class="muted">How your gifted access codes are being used. No personal details of learners are shown or stored here.</p>
@@ -126,7 +127,7 @@ export function SponsorDash({ token }: { token: string }) {
           <h2 style={{ fontSize: '19px' }}>Impact report</h2>
           <div class="row" style={{ gap: '8px' }}>
             <a class="btn ghost" style={{ minHeight: '44px', padding: '0 16px' }} href={`/api/sponsor/${encodeURIComponent(token)}/report.csv`} download>Download the numbers (CSV)</a>
-            <a class="btn" style={{ minHeight: '44px', padding: '0 16px' }} href={`/sponsor/${token}/report`}>Open the one-page report</a>
+            <a class="btn" style={{ minHeight: '44px', padding: '0 16px' }} href={`/sponsor/${token}/report`} target={embedded ? '_blank' : undefined} rel={embedded ? 'noopener' : undefined}>Open the one-page report</a>
           </div>
         </div>
         <p class="muted" style={{ fontSize: '15px' }}>A printable summary of these numbers for a CSR report or a board slide. {t('{n} of your codes are still unused.', { n: s.codes - s.redeemed })}</p>
@@ -135,7 +136,7 @@ export function SponsorDash({ token }: { token: string }) {
       <div class="card">
         <div class="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
           <h2 style={{ fontSize: '19px' }}>Launch kit</h2>
-          <a class="btn ghost" style={{ minHeight: '44px', padding: '0 16px' }} href={`/sponsor/${token}/poster`}>Open the printable poster</a>
+          <a class="btn ghost" style={{ minHeight: '44px', padding: '0 16px' }} href={`/sponsor/${token}/poster`} target={embedded ? '_blank' : undefined} rel={embedded ? 'noopener' : undefined}>Open the printable poster</a>
         </div>
         <p class="muted" style={{ fontSize: '15px' }}>Ready-made words for handing out your codes. Replace the code placeholder with each person's own code.</p>
         {kit(s.name).map((k) => (
@@ -152,7 +153,7 @@ export function SponsorDash({ token }: { token: string }) {
           <h2 style={{ fontSize: '19px' }}>Your code batches</h2>
           <a class="btn ghost" style={{ minHeight: '44px', padding: '0 16px' }} href={`/api/sponsor/${encodeURIComponent(token)}/codes.csv`} download>Download all codes</a>
         </div>
-        <div class="scroll">
+        <div class="scroll" tabIndex={0}>
           <table class="grid">
             <thead><tr><th>Batch</th><th>Created</th><th>Last day to start</th><th class="num">Codes</th><th class="num">Used</th><th class="num">Share used</th></tr></thead>
             <tbody>
@@ -162,7 +163,7 @@ export function SponsorDash({ token }: { token: string }) {
           </table>
         </div>
       </div>
-      <LegalLinks />
+      {!embedded && <LegalLinks />}
     </div>
   );
 }

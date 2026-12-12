@@ -9,6 +9,7 @@ const PATHS = {
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3', copy: 'M9 9h10v11H9zM5 15V4h10', out: 'M14 5h5v5M19 5l-8 8M11 6H5v13h13v-6', plus: 'M12 5v14M5 12h14',
   warn: 'M12 4l9 16H3zM12 10v4.5M12 17.5h.01', down: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14', send: 'M4 12l16-8-6 16-3-6.5z', arrow: 'M5 12h14M13 6l6 6-6 6',
   cal: 'M5 6h14v14H5zM5 10h14M9 3.5v4M15 3.5v4', mail: 'M4 6h16v12H4zM4 7l8 6 8-6', key: 'M14.5 4a5.5 5.5 0 00-5.3 7L3 17.2V21h3.8l.7-2.5 2.5-.7.7-2.5 1.3-.3A5.5 5.5 0 1014.5 4zM16 8h.01',
+  back: 'M19 12H5M11 6l-6 6 6 6',
   refresh: 'M19 12a7 7 0 01-12.5 4.3M5 12a7 7 0 0112.5-4.3M17.5 4v4h-4M6.5 20v-4h4', tick: 'M5 12.5l4.5 4.5L19 6.5',
 } as const;
 export type IconName = keyof typeof PATHS;

@@ -638,3 +638,7 @@ main:focus { outline: none; }
   .ad-main { padding: 20px 14px 32px; } .ad-list { flex: 1 1 100%; } .ad-search { width: 100%; } .ad-panel { padding: 16px; } .ad-card { padding: 18px; } .ad-card.flush { padding: 0; }
   .ad-events time { width: auto; } .ad-events li { flex-wrap: wrap; gap: 4px 12px; } .ad-events span { flex: 1 1 100%; padding-left: 21px; } .ad-t { min-width: 620px; }
 }
+
+/* the sponsor's dashboard shown inside the admin area */
+.page.embedded { max-width: none; margin: 0; padding: 0; min-height: 0; }
+.ad-btn.back { align-self: flex-start; margin-left: -10px; }

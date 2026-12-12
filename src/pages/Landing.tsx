@@ -85,7 +85,7 @@ export function Landing({ onIn }: { onIn: (me: Me) => void }) {
 
             <div class="lp-mira">
               <span class="disc" /><span class="ring" /><span class="ring far" />
-              <MiraStage class="bare" handle={(h) => { mira.current = h; }} status="Mira, your AI guide">
+              <MiraStage greet="wave" class="bare" handle={(h) => { mira.current = h; }} status="Mira, your AI guide">
                 <div class="lp-float" aria-hidden="true"><Badge n={3} size={48} /><span class="col" style={{ gap: '2px' }}><small>New badge</small><b>{MODULES[2].badge}</b></span></div>
                 <div class="over">
                   <div class="lp-say">

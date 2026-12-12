@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { api } from '../api';
-import { MiraHead } from '../components/Mira';
+import { MiraHead, miraMood, miraReact } from '../components/Mira';
 import { Link, StepTop } from '../components/ui';
 import { MAX_PROMPT_CHARS, PART_LABELS, STRENGTH, TIPS, WORLDS } from '../shared/course';
 import type { PageProps } from '../main';
@@ -22,14 +22,15 @@ export function Playground({ me, setMe }: PageProps) {
 
   async function send() {
     if (!prompt.trim() || busy) return;
-    setBusy(true); setError('');
+    setBusy(true); setError(''); miraMood('thinking');
     try {
       const r = await api.playground(prompt);
+      miraReact('nod');
       setAnswer(r.answer); setSent(prompt);
       if (me.done.includes('m3.playground')) setMe({ ...me, aiLeftToday: r.aiLeftToday });
       else api.done('m3.playground').then(setMe).catch(() => setMe({ ...me, aiLeftToday: r.aiLeftToday }));
     } catch (e) { setError((e as Error).message); }
-    setBusy(false);
+    setBusy(false); miraMood('idle');
   }
 
   return (

@@ -18,7 +18,7 @@ import { Report, Poster } from './pages/SponsorPrint';
 import { Companies, Verify } from './pages/Public';
 import { Daily, Keep } from './pages/Extras';
 import { Talk } from './pages/Talk';
-import { setMiraBadge } from './components/Mira';
+import { MiraBuddy, setMiraBadge } from './components/Mira';
 import { Course } from './pages/Course';
 import { SponsorEnter, SponsorLogin } from './pages/SponsorLogin';
 import { isCourse } from './shared/course';
@@ -61,8 +61,11 @@ function App() {
   const p: PageProps = { me, setMe };
   // /lesson/4 and /task/4; plain /lesson and /task mean Module 3, as in the first version of the site
   const [, page, arg, sub, num] = path.split('/');
-  if (page === 'course' && isCourse(arg) && me.sponsor.courses.includes(arg)) return <Course {...p} course={arg} page={sub} n={Number(num)} />;
+  // pages without Mira's stage get a small live Mira in the corner, so she can react there too
+  const buddy = ['task', 'playground', 'certificate', 'daily', 'privacy'].includes(page) || (page === 'course' && (sub === 'task' || sub === 'certificate')) ? <MiraBuddy /> : null;
+  if (page === 'course' && isCourse(arg) && me.sponsor.courses.includes(arg)) return <><Course {...p} course={arg} page={sub} n={Number(num)} />{buddy}</>;
   const module = Math.min(6, Math.max(1, Number(arg) || 3));
+  const view = () => {
   switch (page) {
     case 'welcome': return <Personalise {...p} />;
     case 'lesson': return <Lesson key={module} {...p} module={module} />;
@@ -75,6 +78,8 @@ function App() {
     case 'privacy': return <PrivacyCheck {...p} />;
     default: return <Home {...p} />;
   }
+  };
+  return <>{view()}{buddy}</>;
 }
 
 // Pages with their own sign-in, or none, sit outside the learner app.

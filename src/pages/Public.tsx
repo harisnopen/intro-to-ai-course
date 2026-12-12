@@ -74,7 +74,7 @@ export function Companies() {
           </div>
 
           <div class={`lp-show ${word >= 0 ? 'talking' : ''}`}>
-            <MiraStage handle={(h) => { mira.current = h; }}>
+            <MiraStage greet="wave" handle={(h) => { mira.current = h; }}>
               <div class="lp-yours" aria-hidden="true"><span class="lp-slot">Your logo</span><span>brings you this course</span></div>
               <div class="over"><div class="caption" aria-live="polite"><p>{word >= 0 && DEMO.split(' ').map((w, i) => <span class={`w ${i <= word ? 'on' : ''}`}>{w} </span>)}</p></div></div>
             </MiraStage>

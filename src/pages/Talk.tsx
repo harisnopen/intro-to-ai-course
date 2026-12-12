@@ -54,6 +54,8 @@ export function Talk({ me, setMe }: PageProps) {
     setLiveOn(false); setPhase('idle'); mira.current?.setSpeaking(false);
   }
   useEffect(() => quiet, []);
+  // she looks up while thinking, leans in while listening
+  useEffect(() => { mira.current?.mood(phase === 'listening' ? 'listening' : phase === 'thinking' || phase === 'connecting' ? 'thinking' : 'idle'); }, [phase]);
 
   function choose(next: Scene) { quiet(); setScene(next); setLines([]); setTip(''); setError(''); }
 
@@ -182,7 +184,7 @@ export function Talk({ me, setMe }: PageProps) {
         <div class="titles"><span class="eyebrow">Talk to Mira</span><h1>{role ? role.youAre : 'Ask out loud'}</h1></div>
       </div>
       <div class="row">
-        <MiraStage class="grow" closeup handle={(h) => { mira.current = h; }} status={status}>
+        <MiraStage greet="wave" class="grow" closeup handle={(h) => { mira.current = h; }} status={status}>
           <div class="talkbar">
             <button class={`mic ${liveOn || phase === 'listening' ? 'live' : ''} ${phase === 'connecting' || phase === 'thinking' ? 'busy' : ''}`} onClick={() => mic()}
               aria-label={liveOn ? 'End the conversation' : phase === 'listening' ? 'Stop listening' : 'Start talking'} aria-pressed={liveOn || phase === 'listening'}>

@@ -980,4 +980,5 @@ export const UI: Record<string, string> = {
   "Use a different address": "Χρήση άλλης διεύθυνσης",
   "Your impact, in one place": "Ο αντίκτυπός σας, σε ένα σημείο",
   "ready to hand out": "έτοιμοι να μοιραστούν",
+  "Hide Mira": "Απόκρυψη της Mira",
 };

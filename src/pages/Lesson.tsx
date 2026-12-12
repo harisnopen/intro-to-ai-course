@@ -34,7 +34,7 @@ export function Lesson({ me, setMe, module, course }: PageProps & { module: numb
       await new Promise((r) => setTimeout(r, 450));
       if (mine !== run.current) return;
     }
-    setPlaying(false); mira.current?.setSpeaking(false); setEnded(true); mira.current?.hop();
+    setPlaying(false); mira.current?.setSpeaking(false); setEnded(true); mira.current?.react('cheer');
     api.done(item).then(setMe).catch(() => {});
   }
   function pause() { run.current++; talking.current?.stop(); setPlaying(false); mira.current?.setSpeaking(false); }
@@ -46,6 +46,7 @@ export function Lesson({ me, setMe, module, course }: PageProps & { module: numb
   const [asking, setAsking] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
   const [listening, setListening] = useState(false);
+  useEffect(() => { mira.current?.mood(listening ? 'listening' : asking ? 'thinking' : 'idle'); }, [listening, asking]);
   const ear = useRef<Recognition>();
 
   async function ask(text: string) {

@@ -1,4 +1,5 @@
-import { useState } from 'preact/hooks';
+import { miraReact } from '../components/Mira';
+import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api';
 import { Brand, Link } from '../components/ui';
 import { COURSES, MODULES, REQUIRED, courseItems, type CourseId } from '../shared/course';
@@ -34,6 +35,14 @@ export function Certificate({ me, setMe, course }: PageProps & { course?: Course
 
   // Not earned yet: show what is left to do and an example of the certificate they are working towards.
   const sample = !finishedOn, left = steps.filter((i) => !me.done.includes(i)).length;
+  // the first time the earned certificate is opened in a visit, Mira celebrates
+  useEffect(() => {
+    if (!finishedOn) return;
+    const key = `party-${course ?? 'main'}`;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch { /* celebrate anyway */ }
+    const id = setTimeout(() => miraReact('celebrate'), 1400);
+    return () => clearTimeout(id);
+  }, []);
 
   return (
     <div class="page narrow">

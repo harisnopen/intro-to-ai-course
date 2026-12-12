@@ -1,6 +1,6 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api';
-import { MiraHead } from '../components/Mira';
+import { MiraHead, miraMood, miraReact } from '../components/Mira';
 import { Back, Link, StepTop } from '../components/ui';
 import { MAX_PROMPT_CHARS, MODULES, PRIVACY_TASK, TASKS, TEACH, WORLDS, passMark, type TaskDef } from '../shared/course';
 import type { ComponentChildren } from 'preact';
@@ -55,7 +55,9 @@ export function Choose({ me, setMe, module, task, bonus }: P & { task: Extract<T
   // the privacy check is for fun; every other task needs most answers right to count
   const need = bonus?.item === 'bonus.privacy' ? 0 : passMark(total), passed = score >= need;
 
-  function pick(i: number) { if (!answered) { setPicked(i); if (i === r.good) setScore(score + 1); } }
+  function pick(i: number) { if (!answered) { setPicked(i); if (i === r.good) setScore(score + 1); miraReact(i === r.good ? 'cheer' : 'oops'); } }
+  // at the end: a celebration for a pass, a kind look otherwise
+  useEffect(() => { if (!finished) return; if (passed) miraReact('celebrate'); else { miraReact('oops'); miraMood('soft'); } return () => miraMood('idle'); }, [finished]);
   function forward() {
     if (round === total - 1) api.done(bonus?.item ?? `m${module}.task`, score).then(setMe).catch(() => {});
     setRound(round + 1); setPicked(-1);
@@ -127,7 +129,7 @@ function Teach({ me, setMe, module, task }: P & { task: Extract<TaskDef, { kind:
     return { text, guess: score > 0 ? 'Spam' : score < 0 ? 'Fine' : 'Not sure', why: hits.length ? t('Because it has seen: {words}', { words: hits.join(', ') }) : 'It has never seen these words, so it cannot tell.' };
   });
 
-  function train() { setTrained(true); api.done(`m${module}.task`).then(setMe).catch(() => {}); }
+  function train() { setTrained(true); miraReact('celebrate'); api.done(`m${module}.task`).then(setMe).catch(() => {}); }
   const tip = trained
     ? 'See the last one? A locked-account message is a classic scam, but nobody showed the model one. AI only knows what its examples taught it.'
     : n === 0 ? 'There is no right answer built in. Whatever you label, the model will believe.' : 'Keep going. Notice you are not writing rules, only giving examples.';
@@ -201,14 +203,15 @@ function Final({ me, setMe, module, task }: P & { task: Extract<TaskDef, { kind:
 
   async function send() {
     if (!text.trim() || busy) return;
-    setBusy(true); setError('');
+    setBusy(true); setError(''); miraMood('thinking');
     try {
       const r = await api.playground(text);
       const all = [...tries, { prompt: text, answer: r.answer }];
       setTries(all); setMe({ ...me, aiLeftToday: r.aiLeftToday });
+      miraReact(all.length === 2 ? 'celebrate' : 'cheer');
       if (all.length === 2) api.done(`m${module}.task`).then(setMe).catch(() => {});
     } catch (e) { setError((e as Error).message); }
-    setBusy(false);
+    setBusy(false); miraMood('idle');
   }
 
   return (

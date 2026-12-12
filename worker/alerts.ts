@@ -6,10 +6,19 @@
 // The same kind of alert is sent at most once an hour. Messages never contain what learners typed.
 import type { Env } from './index';
 import { diagnose } from './ai';
+import { note, pruneEvents } from './events';
+import { saveChecks } from './checks';
 
 const HOUR = 3600;
 
 export async function alert(env: Env, kind: string, text: string, force = false): Promise<boolean> {
+  // the admin's log gets every problem once an hour per kind, whether or not an alert address is saved
+  if (kind !== 'test') {
+    try {
+      const seen = await env.DB.prepare("SELECT 1 FROM events WHERE kind = 'alert' AND at > ? AND json_extract(vars, '$.kind') = ?").bind(Math.floor(Date.now() / 1000) - HOUR, kind).first();
+      if (!seen) await note(env, 'alert', 'bad', { kind, text: text.slice(0, 300) });
+    } catch { /* the log is optional */ }
+  }
   if (!env.ALERT_WEBHOOK && !(env.ALERT_EMAIL && env.RESEND_API_KEY && env.MAIL_FROM)) return false;
   const now = Math.floor(Date.now() / 1000);
   try {
@@ -36,9 +45,13 @@ export async function alert(env: Env, kind: string, text: string, force = false)
 export async function daily(env: Env) {
   const now = Math.floor(Date.now() / 1000);
   // 1. Does the AI still answer?
+  let aiOk = false;
   try {
     const report = await diagnose(env);
-    if (!report.some((r) => r.ok)) await alert(env, 'ai-check', `the daily AI check failed. ${report.map((r) => `${r.way}: ${r.detail}`).join(' | ')}`);
+    const good = report.find((r) => r.ok);
+    aiOk = Boolean(good);
+    await saveChecks(env, { ai: good ? { state: 'ok', detail: `${good.way} answered in ${(good.ms / 1000).toFixed(1)} s.` } : { state: 'bad', detail: report.map((r) => `${r.way}: ${r.detail}`).join(' | ').slice(0, 500) } });
+    if (!good) await alert(env, 'ai-check', `the daily AI check failed. ${report.map((r) => `${r.way}: ${r.detail}`).join(' | ')}`);
   } catch (e) {
     await alert(env, 'ai-check', `the daily AI check could not run: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
   }
@@ -49,6 +62,7 @@ export async function daily(env: Env) {
     env.DB.prepare('DELETE FROM sponsor_logins WHERE expires_at < ?').bind(now),
     env.DB.prepare('DELETE FROM redeem_attempts WHERE minute < ?').bind(Math.floor(now / 60) - 60),
     env.DB.prepare("DELETE FROM ai_usage WHERE replace(replace(day, 'talk:', ''), 'voice:', '') < ?").bind(old),
+    pruneEvents(env),
   ]);
   // 3. Optional: forget learners who have not been back for RETENTION_DAYS (off unless you set it).
   const days = Number(env.RETENTION_DAYS ?? '');
@@ -59,6 +73,8 @@ export async function daily(env: Env) {
       env.DB.prepare('DELETE FROM learners WHERE last_seen < ?').bind(before),
     ]);
     const removed = results[results.length - 1].meta.changes ?? 0;
+    if (removed) await note(env, 'retention', 'info', { removed, days });
     if (removed) console.log(`Retention: removed ${removed} learners not seen for ${days} days.`);
   }
+  await note(env, 'daily', aiOk ? 'ok' : 'bad', { ai: aiOk ? 1 : 0 });
 }

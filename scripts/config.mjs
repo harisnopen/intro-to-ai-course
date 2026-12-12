@@ -38,6 +38,9 @@ export function writeDeployConfig() {
   // free-text settings: JSON.stringify keeps quotes and other special characters safe
   const setVar = (key, value) => { if (value) text = text.replace(new RegExp(`("${key}":\\s*)"[^"]*"`), (_, head) => head + JSON.stringify(String(value))); };
   setVar('ELEVENLABS_AGENT_ID', local.agentId);
+  setVar('SITE_AI_DAILY_CAP', local.siteAiCap);
+  setVar('SITE_VOICE_DAILY_CAP', local.siteVoiceCap);
+  setVar('SITE_TALK_DAILY_CAP', local.siteTalkCap);
   setVar('SALES_EMAIL', local.salesEmail);
   setVar('MAIL_FROM', local.mailFrom);
   setVar('VAPID_PUBLIC', local.vapidPublic);

@@ -6,6 +6,7 @@
 // the private half is a secret on the Worker.
 import { REQUIRED } from '../src/shared/course';
 import type { Env } from './index';
+import { note } from './events';
 
 const b64url = (bytes: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(bytes as ArrayBuffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const text = (s: string) => new TextEncoder().encode(s);
@@ -49,5 +50,6 @@ export async function sendReminders(env: Env) {
       } else console.error('Push service answered', res.status, new URL(endpoint).host);
     } catch (e) { console.error('Push failed', e); }
   }
+  if (rows.results.length) await note(env, 'reminders', 'info', { sent, removed });
   return { sent, removed };
 }

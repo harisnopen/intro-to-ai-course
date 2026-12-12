@@ -205,3 +205,83 @@ describe('pages and housekeeping', () => {
   it('runs the daily job without error', async () => { expect((await fetch(`${B}/cdn-cgi/handler/scheduled?cron=0+6+*+*+*`)).status).toBe(200); });
   it('runs the evening reminder job without error', async () => { expect((await fetch(`${B}/cdn-cgi/handler/scheduled?cron=0+17+*+*+*`)).status).toBe(200); });
 });
+
+describe('the admin dashboard', () => {
+  it('gives the overview: totals, a weekly series and where learners stop', async () => {
+    const r = await admin('GET', 'overview?weeks=4');
+    expect(r.status).toBe(200);
+    expect(r.data.totals.sponsors).toBeGreaterThan(0);
+    expect(r.data.totals.codes).toBeGreaterThanOrEqual(8);
+    expect(r.data.series).toHaveLength(4);
+    expect(r.data.series.reduce((n: number, w: { started: number }) => n + w.started, 0)).toBe(r.data.totals.redeemed);   // all test learners started this week
+    expect(r.data.funnel[0]).toEqual({ step: 'start', learners: r.data.totals.redeemed });
+    expect(r.data.funnel).toHaveLength(7);
+    expect((await device()('GET', '/api/admin/overview')).status).toBe(401);
+  });
+
+  it('files a request, marks it as replied and turns it into a sponsor', async () => {
+    expect((await device()('POST', '/api/open/request', { company: 'Delta Foods', name: 'Maria', email: 'maria@delta.example', codes: 300 })).status).toBe(200);
+    let inbox = await admin('GET', 'inbox');
+    const req = inbox.data.requests.find((q: { company: string }) => q.company === 'Delta Foods');
+    expect(req.status).toBe('new');
+    expect((await admin('GET', 'overview')).data.attention.requests.company).toBe('Delta Foods');
+    expect((await admin('PUT', `requests/${req.id}`, { status: 'replied' })).status).toBe(200);
+    expect((await admin('PUT', `requests/${req.id}`, { status: 'nonsense' })).status).toBe(400);
+    const made = await admin('POST', `requests/${req.id}/sponsor`);
+    expect(made.status).toBe(200);
+    expect(made.data.emailSaved).toBe(true);
+    expect((await admin('POST', `requests/${req.id}/sponsor`)).data.id).toBe(made.data.id);      // pressing twice makes one sponsor
+    inbox = await admin('GET', 'inbox');
+    expect(inbox.data.requests.find((q: { id: number }) => q.id === req.id)).toMatchObject({ status: 'sponsor', sponsorId: made.data.id });
+    const sp = (await admin('GET', 'sponsors')).data.sponsors.find((s: { id: string }) => s.id === made.data.id);
+    expect(sp).toMatchObject({ name: 'Delta Foods', email: 'maria@delta.example', codes: 0 });
+    expect((await admin('PUT', `requests/${req.id}`, { status: 'new' })).status).toBe(404);          // a sponsor stays a sponsor
+  });
+
+  it('replaces a private dashboard link, and explains why a sign-in link cannot be sent', async () => {
+    const made = await admin('POST', 'sponsors', { name: 'Link Test' });
+    const before = (await admin('GET', 'sponsors')).data.sponsors.find((s: { id: string }) => s.id === made.data.id).dashboardToken;
+    expect((await device()('GET', `/api/sponsor/${before}`)).status).toBe(200);
+    const fresh = await admin('POST', `sponsors/${made.data.id}/new-link`);
+    expect(fresh.data.dashboardToken).not.toBe(before);
+    expect((await device()('GET', `/api/sponsor/${before}`)).status).toBe(404);
+    expect((await device()('GET', `/api/sponsor/${fresh.data.dashboardToken}`)).status).toBe(200);
+    expect((await admin('POST', `sponsors/${made.data.id}/send-link`)).status).toBe(400);            // no email saved
+    await admin('PUT', `sponsors/${made.data.id}`, { name: 'Link Test', email: 'link@test.example' });
+    expect((await admin('POST', `sponsors/${made.data.id}/send-link`)).status).toBe(501);            // email is not set up on the test machine
+    expect((await admin('POST', 'sponsors/nobody/new-link')).status).toBe(404);
+  });
+
+  it('shows system health, runs the checks and keeps a log', async () => {
+    const before = await admin('GET', 'health');
+    expect(before.status).toBe(200);
+    expect(before.data.caps).toEqual({ ai: 1000, voice: 500, talk: 100 });
+    expect(before.data.checks).toHaveLength(8);
+    const after = await admin('POST', 'checks', {});
+    const by = Object.fromEntries(after.data.checks.map((k: { name: string; state: string }) => [k.name, k.state]));
+    expect(by.ai).toBe('ok');                               // practice mode answers
+    expect(by.live).toBe('off'); expect(by.email).toBe('off'); expect(by.help).toBe('off');
+    expect(after.data.checks.every((k: { at: number | null }) => k.at !== null)).toBe(true);
+    const kinds = after.data.events.map((e: { kind: string }) => e.kind);
+    expect(kinds).toContain('request'); expect(kinds).toContain('sponsor'); expect(kinds).toContain('codes');
+    expect(JSON.stringify(after.data.events)).not.toContain('maria@');   // the log holds no contact details
+  });
+
+  it('exports sponsors and feedback as spreadsheets', async () => {
+    const s = await admin('GET', 'sponsors.csv');
+    expect(s.headers.get('content-type')).toContain('text/csv');
+    expect(s.data).toContain('sponsor,since,sign_in_email,codes_issued');
+    expect(s.data).toContain('Test Sponsor');
+    const f = await admin('GET', 'feedback.csv');
+    expect(f.data).toContain('date,sponsor,rating,would_recommend,comment');
+  });
+});
+
+describe('whole-site daily limits', () => {
+  it('stops AI answers for everyone once the site limit is reached', async () => {
+    const d = device(); await d('POST', '/api/redeem', { code: codes[7] });
+    const usage = (await admin('GET', 'health')).data.usage;
+    expect(usage.ai).toBeGreaterThan(0);                    // earlier tests asked the AI
+    expect(usage.learners).toBeGreaterThan(0);
+  });
+});

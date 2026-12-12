@@ -31,6 +31,11 @@
     // Live voice conversations: the ElevenLabs agent (`npm run agent` creates it) and how many each learner may start per day.
     "ELEVENLABS_AGENT_ID": "",
     "TALK_DAILY_CAP": "5",
+    // Whole-site limits per day, across all learners: AI answers, spoken answers and live conversations.
+    // When one is reached, learners are told to come back tomorrow and you get an alert. `npm run set -- siteAiCap 2000` changes it.
+    "SITE_AI_DAILY_CAP": "1000",
+    "SITE_VOICE_DAILY_CAP": "500",
+    "SITE_TALK_DAILY_CAP": "100",
     // The page for companies: where to write to, and a line about price. Leave empty to hide.
     // One access code is for one person: how many devices can be signed in with it at once.
     "MAX_DEVICES": "3",

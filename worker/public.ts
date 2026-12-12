@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import type { Env } from './index';
 import { COURSES, REQUIRED, courseItems, isCourse } from '../src/shared/course';
 import { tr } from '../src/shared/el';
+import { note } from './events';
 
 const MAIN = { title: 'Introduction to AI', about: 'Six modules covering what AI is, how it learns, how to write prompts, everyday uses, and how to stay safe.' };
 const sha256 = async (text: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -46,6 +47,7 @@ open.post('/request', async (c) => {
   const codes = Number.isInteger(Number(b.codes)) && Number(b.codes) > 0 ? Math.min(Number(b.codes), 1000000) : null;
   if (!company || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return c.json({ error: 'Please give your company, your name and a valid email address.' }, 400);
   await c.env.DB.prepare('INSERT INTO requests (company, name, email, codes, message) VALUES (?, ?, ?, ?, ?)').bind(company, name, email, codes, message || null).run();
+  c.executionCtx.waitUntil(note(c.env, 'request', 'info', { company, codes: codes ?? 0 }));
   return c.json({ ok: true, contact: c.env.SALES_EMAIL || null });
 });
 
@@ -80,6 +82,27 @@ open.post('/support-session', async (c) => {
  * Sponsor sign-in: emails a one-time link to the address saved for a sponsor.
  * The answer is the same whether or not the address is known, so nobody can test which companies are customers.
  */
+/** Emails a one-time sign-in link for a sponsor's dashboard. Returns false when the mail service refused. */
+export async function sendSponsorLink(env: Env, origin: string, sponsor: { id: string; name: string }, email: string) {
+  const token = crypto.randomUUID() + crypto.randomUUID();
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sponsor_logins WHERE expires_at < ?').bind(now),
+    env.DB.prepare('INSERT INTO sponsor_logins (token_hash, sponsor_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), sponsor.id, now + LINK_MINUTES * 60),
+  ]);
+  const link = `${origin}/sponsor/enter/${token}`;
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      from: env.MAIL_FROM, to: [email], subject: 'Your sign-in link for Intro to AI',
+      text: `Hello,\n\nOpen this link to see the dashboard for ${sponsor.name}:\n\n${link}\n\nIt works once and for ${LINK_MINUTES} minutes. If you did not ask for it, you can ignore this email.\n\nIntro to AI`,
+    }),
+  });
+  if (!res.ok) console.error('Resend answered', res.status, (await res.text().catch(() => '')).slice(0, 300));
+  return res.ok;
+}
+
 open.post('/sponsor-link', async (c) => {
   const ip = c.req.header('cf-connecting-ip') ?? 'local', minute = Math.floor(Date.now() / 60000);
   const tries = await c.env.DB.prepare('INSERT INTO redeem_attempts (ip, minute, count) VALUES (?, ?, 1) ON CONFLICT (ip, minute) DO UPDATE SET count = count + 1 RETURNING count').bind(`login:${ip}`, minute).first<{ count: number }>();
@@ -90,27 +113,7 @@ open.post('/sponsor-link', async (c) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return c.json({ error: 'Please enter a valid email address.' }, 400);
 
   const sponsor = await c.env.DB.prepare('SELECT id, name FROM sponsors WHERE email = ?').bind(email).first<{ id: string; name: string }>();
-  if (sponsor) {
-    const token = crypto.randomUUID() + crypto.randomUUID();
-    const now = Math.floor(Date.now() / 1000);
-    await c.env.DB.batch([
-      c.env.DB.prepare('DELETE FROM sponsor_logins WHERE expires_at < ?').bind(now),
-      c.env.DB.prepare('INSERT INTO sponsor_logins (token_hash, sponsor_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), sponsor.id, now + LINK_MINUTES * 60),
-    ]);
-    const link = `${new URL(c.req.url).origin}/sponsor/enter/${token}`;
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${c.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        from: c.env.MAIL_FROM, to: [email], subject: 'Your sign-in link for Intro to AI',
-        text: `Hello,\n\nOpen this link to see the dashboard for ${sponsor.name}:\n\n${link}\n\nIt works once and for ${LINK_MINUTES} minutes. If you did not ask for it, you can ignore this email.\n\nIntro to AI`,
-      }),
-    });
-    if (!res.ok) {
-      console.error('Resend answered', res.status, (await res.text().catch(() => '')).slice(0, 300));
-      return c.json({ error: 'We could not send the email. Please try again in a moment.' }, 502);
-    }
-  }
+  if (sponsor && !(await sendSponsorLink(c.env, new URL(c.req.url).origin, sponsor, email))) return c.json({ error: 'We could not send the email. Please try again in a moment.' }, 502);
   return c.json({ ok: true });
 });
 

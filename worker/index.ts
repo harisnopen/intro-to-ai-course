@@ -8,6 +8,7 @@ import { certificate, open } from './public';
 import { runModel, type Turn } from './ai';
 import { alert, daily } from './alerts';
 import { pushReady, sendReminders } from './push';
+import { siteCaps, siteUsage } from './insight';
 
 export interface Env {
   DB: D1Database;
@@ -26,6 +27,10 @@ export interface Env {
   ELEVENLABS_AGENT_ID?: string;
   /** Live voice conversations each learner may start per day. */
   TALK_DAILY_CAP?: string;
+  /** Whole-site limits per day, across all learners, so a busy day cannot run up the bill. */
+  SITE_AI_DAILY_CAP?: string;
+  SITE_VOICE_DAILY_CAP?: string;
+  SITE_TALK_DAILY_CAP?: string;
   /** Password for /admin. Set with `npx wrangler secret put ADMIN_TOKEN`; the admin area is off without it. */
   ADMIN_TOKEN?: string;
   /** Shown on the page for companies. */
@@ -324,12 +329,22 @@ const PLAYGROUND = `You are the AI in a practice playground inside a beginners' 
 Match the detail of the request: a vague prompt gets a short, general answer; a detailed prompt gets a specific one. Keep answers under 180 words.
 Use plain text with short lines or simple dashes for lists. Decline harmful requests in one sentence. Never ask for personal details.`;
 
+const SITE_FULL = "The course's AI has reached its limit for today. It is back tomorrow.";
+/** True when the whole site has used today's allowance of this kind. Tells the owner the first time it happens. */
+async function siteFull(env: Env, kind: 'ai' | 'voice' | 'talk') {
+  const used = await siteUsage(env), caps = siteCaps(env);
+  if (used[kind] < caps[kind]) return false;
+  await alert(env, `site-cap-${kind}`, `the whole-site daily limit for ${kind === 'ai' ? 'AI answers' : kind === 'voice' ? 'spoken answers' : 'live conversations'} (${caps[kind]}) has been reached. Learners are told to come back tomorrow. Raise it with npm run set if this is expected.`);
+  return true;
+}
+
 async function spendAi(env: Env, learnerId: string) {
+  if (await siteFull(env, 'ai')) return { allowed: false, left: 0, site: true };
   const row = await env.DB.prepare(
     'INSERT INTO ai_usage (learner_id, day, count) VALUES (?, ?, 1) ON CONFLICT (learner_id, day) DO UPDATE SET count = count + 1 RETURNING count',
   ).bind(learnerId, today()).first<{ count: number }>();
   const cap = Number(env.AI_DAILY_CAP);
-  return { allowed: (row?.count ?? 1) <= cap, left: Math.max(0, cap - (row?.count ?? 1)) };
+  return { allowed: (row?.count ?? 1) <= cap, left: Math.max(0, cap - (row?.count ?? 1)), site: false };
 }
 
 function aiRoute(system: (module: number, lang: Lang, course: CourseId | null) => string, maxTokens: number) {
@@ -341,7 +356,7 @@ function aiRoute(system: (module: number, lang: Lang, course: CourseId | null) =
     if (!text) return c.json({ error: 'Type something first.' }, 400);
     if (text.length > MAX_PROMPT_CHARS) return c.json({ error: `Keep it under ${MAX_PROMPT_CHARS} characters.` }, 400);
     const budget = await spendAi(c.env, l.id);
-    if (!budget.allowed) return c.json({ error: "You've used today's AI answers. They refill tomorrow.", aiLeftToday: 0 }, 429);
+    if (!budget.allowed) return c.json({ error: budget.site ? SITE_FULL : "You've used today's AI answers. They refill tomorrow.", aiLeftToday: 0 }, 429);
     try {
       return c.json({ answer: await runModel(c.env, system(Number(body.module) || 3, lang, isCourse(body.course) ? body.course : null) + inLang(lang), text, maxTokens), aiLeftToday: budget.left });
     } catch (e) {
@@ -371,6 +386,7 @@ app.post('/api/talk/session', async (c) => {
   const env = c.env, l = c.get('learner');
   if (!env.ELEVENLABS_API_KEY || !env.ELEVENLABS_AGENT_ID) return c.json({ error: 'Live voice is not set up.' }, 501);
   const body = await c.req.json<{ scenario?: string }>().catch(() => ({} as { scenario?: string }));
+  if (await siteFull(env, 'talk')) return c.json({ error: 'Live conversations have reached their limit for today. You can keep going by tapping to talk or typing.' }, 429);
   // Each conversation is paid for by the minute, so learners get a few per day.
   const cap = Number(env.TALK_DAILY_CAP ?? '5');
   const used = await env.DB.prepare(
@@ -410,7 +426,7 @@ app.post('/api/roleplay', async (c) => {
   const ready = body.coach ? turns.some((t) => t.role === 'user') : turns.length > 0 && turns[turns.length - 1].role === 'user';
   if (!scene || !ready) return c.json({ error: 'Say something first.' }, 400);
   const budget = await spendAi(c.env, l.id);
-  if (!budget.allowed) return c.json({ error: "You've used today's AI answers. They refill tomorrow.", aiLeftToday: 0 }, 429);
+  if (!budget.allowed) return c.json({ error: budget.site ? SITE_FULL : "You've used today's AI answers. They refill tomorrow.", aiLeftToday: 0 }, 429);
   const system = body.coach
     ? `You are Mira, a friendly coach in a beginners' course about AI. The learner is practising a conversation as ${scene.you}. Situation: ${scene.scene}
 Read the conversation and give the learner feedback on THEIR messages only: one thing they did well and one specific thing to try next, with an example sentence they could say. Under 80 words, warm and plain. Do not continue the role-play.`
@@ -447,6 +463,7 @@ app.post('/api/speak', async (c) => {
   const text = String(body.text ?? '').trim().slice(0, MAX_SPEAK_CHARS);
   if (!text) return c.json({ error: 'Nothing to say.' }, 400);
 
+  if (await siteFull(env, 'voice')) return c.json({ error: 'Voice allowance used for today.' }, 429);
   // Spoken answers have their own daily allowance, since each one is paid for by the character.
   const cap = Number(env.VOICE_DAILY_CAP ?? '15');
   const used = await env.DB.prepare(

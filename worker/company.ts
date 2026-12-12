@@ -1,6 +1,8 @@
 // The company side: an admin area for the course owner and a read-only dashboard for each sponsor.
 // Registered before the learner sign-in check, because neither uses a learner's access code.
 import { voiceReport } from './voice';
+import { insight } from './insight';
+import { note } from './events';
 import { diagnose } from './ai';
 import { alert } from './alerts';
 import { usableColor } from '../src/shared/util';
@@ -115,15 +117,21 @@ admin.use('*', async (c, next) => {
   await next();
 });
 
+admin.route('/', insight);
+
 admin.get('/sponsors', async (c) => {
   const rows = await c.env.DB.prepare(
-    `SELECT s.id, s.name, s.logo_url, s.dashboard_token, s.welcome, s.email, s.courses, s.color,
+    `SELECT s.id, s.name, s.logo_url, s.dashboard_token, s.welcome, s.email, s.courses, s.color, s.created_at,
+       (SELECT count(*) FROM codes c WHERE c.sponsor_id = s.id AND c.revoked_at IS NOT NULL AND c.redeemed_at IS NULL) AS withdrawn,
+       (SELECT count(*) FROM (SELECT 1 FROM codes c WHERE c.sponsor_id = s.id GROUP BY c.batch)) AS batches,
+       (SELECT count(*) FROM feedback f JOIN learners l ON l.id = f.learner_id WHERE l.sponsor_id = s.id) AS answers,
+       (SELECT avg(f.rating) FROM feedback f JOIN learners l ON l.id = f.learner_id WHERE l.sponsor_id = s.id) AS rating,
        (SELECT count(*) FROM codes c WHERE c.sponsor_id = s.id) AS codes,
        (SELECT count(*) FROM codes c WHERE c.sponsor_id = s.id AND c.redeemed_at IS NOT NULL) AS redeemed,
        (SELECT count(*) FROM (SELECT p.learner_id FROM progress p JOIN learners l ON l.id = p.learner_id WHERE l.sponsor_id = s.id AND p.item IN (${REQUIRED.map((i) => `'${i}'`).join(',')}) GROUP BY p.learner_id HAVING count(*) = ${REQUIRED.length})) AS completed
      FROM sponsors s ORDER BY s.created_at DESC`,
-  ).all<{ id: string; name: string; logo_url: string | null; dashboard_token: string; welcome: string | null; email: string | null; courses: string | null; color: string | null; codes: number; redeemed: number; completed: number }>();
-  return c.json({ sponsors: rows.results.map((r) => ({ id: r.id, name: r.name, logoUrl: r.logo_url, dashboardToken: r.dashboard_token, welcome: r.welcome, email: r.email, courses: r.courses ? r.courses.split(',') : [...COURSE_IDS], color: r.color, codes: r.codes, redeemed: r.redeemed, completed: r.completed })) });
+  ).all<{ id: string; name: string; logo_url: string | null; dashboard_token: string; welcome: string | null; email: string | null; courses: string | null; color: string | null; created_at: number; withdrawn: number; batches: number; answers: number; rating: number | null; codes: number; redeemed: number; completed: number }>();
+  return c.json({ sponsors: rows.results.map((r) => ({ id: r.id, name: r.name, logoUrl: r.logo_url, dashboardToken: r.dashboard_token, welcome: r.welcome, email: r.email, courses: r.courses ? r.courses.split(',') : [...COURSE_IDS], color: r.color, codes: r.codes, redeemed: r.redeemed, completed: r.completed, since: day(r.created_at), withdrawn: r.withdrawn, batches: r.batches, answers: r.answers, rating: r.rating ? Math.round(r.rating * 10) / 10 : null })) });
 });
 
 /** "2027-03-31" -> the last second of that day (UTC). null for no date, undefined when the date is wrong or already past. */
@@ -143,6 +151,7 @@ admin.post('/sponsors', async (c) => {
   let id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sponsor';
   if (await c.env.DB.prepare('SELECT 1 FROM sponsors WHERE id = ?').bind(id).first()) id += '-' + token().slice(0, 4);
   await c.env.DB.prepare('INSERT INTO sponsors (id, name, logo_url, dashboard_token) VALUES (?, ?, ?, ?)').bind(id, name, cleanLogo(body.logoUrl), token()).run();
+  await note(c.env, 'sponsor', 'info', { sponsor: name });
   return c.json({ id });
 });
 
@@ -182,6 +191,7 @@ admin.post('/sponsors/:id/codes', async (c) => {
     statements.push(c.env.DB.prepare(`INSERT INTO codes (code, sponsor_id, batch, expires_at) VALUES ${chunk.map(() => '(?, ?, ?, ?)').join(', ')}`).bind(...chunk.flatMap((code) => [code, id, batch, expires])));
   }
   await c.env.DB.batch(statements);
+  await note(c.env, 'codes', 'info', { count, sponsor: id });
   return c.json({ batch, count });
 });
 

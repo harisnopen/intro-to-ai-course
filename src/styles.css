@@ -642,3 +642,30 @@ main:focus { outline: none; }
 /* the sponsor's dashboard shown inside the admin area */
 .page.embedded { max-width: none; margin: 0; padding: 0; min-height: 0; }
 .ad-btn.back { align-self: flex-start; margin-left: -10px; }
+
+/* ---------- sponsors: their dashboard and the sign-in page ---------- */
+.sd { min-height: 100vh; background: var(--ground); font-size: 15px; } .sd.embedded { min-height: 0; display: flex; flex-direction: column; gap: 22px; }
+.sd .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .sd .nowrap { white-space: nowrap; }
+.sd.embedded h2 { font-size: 18px; } .sd.embedded h2.big { font-size: 20px; } .sd.embedded .small { font-size: 13px; } .sd.embedded p { margin: 0; }
+.sd-bar { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 4; } .sd-bar .in { max-width: 1240px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.sd-logo { height: 36px; max-width: 140px; object-fit: contain; }
+.sd-main { max-width: 1240px; margin: 0 auto; padding: 28px 24px 40px; } .sd-main .legal-links { padding-top: 8px; }
+.sd-jump a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: #fff; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; } .sd-jump a:hover { border-color: var(--accent); }
+.sd [id^="sd-"] { scroll-margin-top: 84px; }
+.sd-funnel > div { grid-template-columns: minmax(120px, 1.3fr) 1.4fr 92px; } .sd-funnel span { line-height: 1.35; } .sd-funnel b small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.sd-days { display: flex; flex-direction: column; gap: 10px; } .sd-days .plot { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 200px; padding-top: 22px; border-bottom: 1px solid var(--line); background: linear-gradient(var(--line), var(--line)) 0 22px / 100% 1px no-repeat; }
+.sd-days .top { position: absolute; left: 0; top: 0; font-size: 12px; color: var(--muted); } .sd-days .day { flex: 1; height: 100%; display: flex; align-items: flex-end; } .sd-days .day i { display: block; width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--accent); } .sd-days .day.on i { background: var(--accent-ink); }
+.sd-days .tip { position: absolute; top: 26px; pointer-events: none; background: var(--ink); color: #fff; border-radius: 12px; padding: 9px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 3px; white-space: nowrap; box-shadow: 0 10px 30px rgba(15, 23, 40, 0.25); } .sd-days .tip b { font-weight: 600; }
+.sd-days .axis { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; font-size: 13px; color: var(--muted); }
+.sd-days details summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent-ink); min-height: 32px; display: inline-flex; align-items: center; } .sd-days details .ad-scroll { margin-top: 8px; max-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+.sd-kit { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; } .sd-kit h3 { font-size: 17px; }
+.sd-kit .text { background: var(--ground); border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow-y: auto; }
+
+.sl { min-height: 100vh; display: flex; flex-wrap: wrap; background: var(--ground); }
+.sl-side { flex: 1 1 380px; max-width: 520px; padding: 32px 40px; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; } .sl-side h2 { font-size: 30px; line-height: 1.15; letter-spacing: -0.02em; } .sl-side .head { background: var(--night-2); } .sl-side a { color: #fff; } .sl-side .small { font-size: 14px; }
+.sl-main { flex: 2 1 420px; min-width: 0; padding: 24px 32px 32px; display: flex; flex-direction: column; gap: 24px; } .sl-top { display: flex; align-items: center; justify-content: flex-end; gap: 18px; }
+.sl-box { margin: auto; width: 100%; max-width: 480px; background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: clamp(22px, 4vw, 36px); box-shadow: 0 16px 40px rgba(15, 23, 40, 0.06); }
+.sl-box h1 { font-size: 30px; letter-spacing: -0.02em; } .sl-box .lede { font-size: 17px; line-height: 1.5; color: var(--muted); } .sl-box label { font-weight: 600; font-size: 15px; } .sl-box .btn { min-height: 56px; border-radius: 14px; } .sl-box .small { font-size: 13px; }
+.sl-ok { width: 56px; height: 56px; border-radius: 50%; background: #D7F5E6; color: var(--good-ink); display: inline-flex; align-items: center; justify-content: center; }
+.sl-main .legal-links { justify-content: center; }
+@media (max-width: 900px) { .sl-side { max-width: none; padding: 24px 20px; gap: 24px; } .sl-side h2 { font-size: 24px; } .sl-main { padding: 16px 14px 24px; } .sd-main { padding: 20px 14px 32px; } .sd-bar .in { padding: 10px 14px; } .sd-funnel > div { grid-template-columns: minmax(96px, 1fr) 1fr 84px; } }

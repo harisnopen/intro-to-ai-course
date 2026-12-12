@@ -958,4 +958,6 @@ export const UI: Record<string, string> = {
   "Back to {name}": "Πίσω: {name}",
   "Their dashboard, exactly as the sponsor sees it": "Ο πίνακάς τους, ακριβώς όπως τον βλέπει ο χορηγός",
   "Open in a new tab": "Άνοιγμα σε νέα καρτέλα",
+  "Too many wrong passwords from this address. Try again in 15 minutes.": "Πάρα πολλοί λάθος κωδικοί από αυτή τη διεύθυνση. Δοκιμάστε ξανά σε 15 λεπτά.",
+  "Admin sign-in locked for {n} minutes after wrong passwords.": "Η σύνδεση διαχείρισης κλειδώθηκε για {n} λεπτά μετά από λάθος κωδικούς.",
 };

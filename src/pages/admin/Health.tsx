@@ -18,6 +18,7 @@ function sentence(e: Event, sponsorName: (id: string) => string): string {
     case 'check-ok': return t('{check}: works again.', { check: t(CHECK_INFO[String(v.check)]?.name ?? String(v.check)) });
     case 'link-sent': return t('Sign-in link emailed to {sponsor}.', { sponsor: String(v.sponsor ?? '') });
     case 'link-new': return t('New private link made for {sponsor}.', { sponsor: String(v.sponsor ?? '') });
+    case 'admin-lock': return t('Admin sign-in locked for {n} minutes after wrong passwords.', { n: Number(v.minutes ?? 15) });
     case 'alert': return t('Problem: {text}', { text: String(v.text ?? v.kind ?? '') });
     default: return e.kind;
   }

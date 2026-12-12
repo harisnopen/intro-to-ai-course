@@ -46,7 +46,6 @@ const en: Record<LegalPage, LegalDoc> = {
       { h: 'Companies that help us run the course', p: [
         'Cloudflare: hosts the site and the database and runs the AI model.',
         'ElevenLabs: produces Mira’s voice and runs live voice conversations.',
-        'Google Fonts: delivers the fonts of the site; your internet address reaches Google when the page loads.',
         'Resend: sends sign-in emails to sponsor companies only, never to learners.',
         'The Help assistant: if you open Help and start a conversation, what you type or say is sent to ElevenLabs to answer you and may be kept in our account there. Where screen help is switched on, a script from Pointline is loaded when the conversation starts; only if you then allow it can the assistant see the layout of the page (not what you typed into fields) and point at things on it.',
         'Some of these companies are based outside the European Union. [YOUR LAWYER TO CONFIRM THE SAFEGUARDS FOR THESE TRANSFERS.]',
@@ -91,7 +90,7 @@ const en: Record<LegalPage, LegalDoc> = {
         'Whether you agreed to live voice conversations.',
         'These stay on your device and are not sent to us.',
       ] },
-      { h: 'Other companies', p: ['The site loads its fonts from Google Fonts. Google does not set cookies for this, but receives your internet address when the page loads. We do not use analytics.'] },
+      { h: 'Other companies', p: ['The site loads its fonts and scripts from its own address, not from other companies. We do not use analytics.'] },
     ],
   },
 };
@@ -129,7 +128,6 @@ const el: Record<LegalPage, LegalDoc> = {
       { h: 'Εταιρείες που μας βοηθούν στη λειτουργία', p: [
         'Cloudflare: φιλοξενεί την ιστοσελίδα και τη βάση δεδομένων και λειτουργεί το μοντέλο AI.',
         'ElevenLabs: παράγει τη φωνή της Mira και λειτουργεί τις ζωντανές φωνητικές συνομιλίες.',
-        'Google Fonts: παρέχει τις γραμματοσειρές της ιστοσελίδας· η διεύθυνση διαδικτύου σου φτάνει στη Google όταν φορτώνει η σελίδα.',
         'Resend: στέλνει email σύνδεσης μόνο στις χορηγούς εταιρείες, ποτέ στους εκπαιδευομένους.',
         'Ο βοηθός στη «Βοήθεια»: αν ανοίξεις τη Βοήθεια και ξεκινήσεις συνομιλία, όσα γράφεις ή λες στέλνονται στην ElevenLabs για να σου απαντήσει και μπορεί να διατηρηθούν στον λογαριασμό μας εκεί. Όπου είναι ενεργοποιημένη η βοήθεια στην οθόνη, φορτώνεται ένα script της Pointline όταν ξεκινάει η συνομιλία· μόνο αν το επιτρέψεις τότε, ο βοηθός μπορεί να δει τη διάταξη της σελίδας (όχι όσα έγραψες στα πεδία) και να σου δείχνει σημεία πάνω της.',
         'Ορισμένες από αυτές τις εταιρείες έχουν έδρα εκτός Ευρωπαϊκής Ένωσης. [Ο ΔΙΚΗΓΟΡΟΣ ΣΑΣ ΝΑ ΕΠΙΒΕΒΑΙΩΣΕΙ ΤΙΣ ΕΓΓΥΗΣΕΙΣ ΓΙΑ ΑΥΤΕΣ ΤΙΣ ΔΙΑΒΙΒΑΣΕΙΣ.]',
@@ -174,7 +172,7 @@ const el: Record<LegalPage, LegalDoc> = {
         'Αν συμφώνησες στις ζωντανές φωνητικές συνομιλίες.',
         'Αυτά μένουν στη συσκευή σου και δεν στέλνονται σε εμάς.',
       ] },
-      { h: 'Άλλες εταιρείες', p: ['Η ιστοσελίδα φορτώνει τις γραμματοσειρές της από το Google Fonts. Η Google δεν τοποθετεί cookies γι’ αυτό, αλλά λαμβάνει τη διεύθυνση διαδικτύου σου όταν φορτώνει η σελίδα. Δεν χρησιμοποιούμε εργαλεία στατιστικών επισκεψιμότητας.'] },
+      { h: 'Άλλες εταιρείες', p: ['Η ιστοσελίδα φορτώνει τις γραμματοσειρές και τα σενάριά της από τη δική της διεύθυνση, όχι από άλλες εταιρείες. Δεν χρησιμοποιούμε εργαλεία στατιστικών επισκεψιμότητας.'] },
     ],
   },
 };

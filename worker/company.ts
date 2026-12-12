@@ -110,10 +110,25 @@ sponsor.get('/:token/codes.csv', async (c) => {
 
 // ---- the owner's admin area: protected by the ADMIN_TOKEN secret ----
 export const admin = new Hono<{ Bindings: Env }>();
+// Wrong passwords are counted per internet address: after five in a quarter of an hour, that address is refused
+// (even with the right password) until the quarter is over, and the owner is told.
+const LOCK_MINUTES = 15, MAX_WRONG = 5;
 admin.use('*', async (c, next) => {
   if (!c.env.ADMIN_TOKEN) return c.json({ error: 'The admin area is switched off. Set a password with: npx wrangler secret put ADMIN_TOKEN' }, 503);
+  const key = `admin:${c.req.header('cf-connecting-ip') ?? 'local'}`, slot = Math.floor(Date.now() / 60000 / LOCK_MINUTES) * LOCK_MINUTES;
+  const wrong = await c.env.DB.prepare('SELECT count FROM redeem_attempts WHERE ip = ? AND minute = ?').bind(key, slot).first<{ count: number }>();
+  if ((wrong?.count ?? 0) >= MAX_WRONG) return c.json({ error: 'Too many wrong passwords from this address. Try again in 15 minutes.' }, 429);
   const given = (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '');
-  if (!given || (await sha256(given)) !== (await sha256(c.env.ADMIN_TOKEN))) return c.json({ error: 'Wrong admin password.' }, 401);
+  if (!given || (await sha256(given)) !== (await sha256(c.env.ADMIN_TOKEN))) {
+    if (given) {
+      const now = await c.env.DB.prepare('INSERT INTO redeem_attempts (ip, minute, count) VALUES (?, ?, 1) ON CONFLICT (ip, minute) DO UPDATE SET count = count + 1 RETURNING count').bind(key, slot).first<{ count: number }>();
+      if (now?.count === MAX_WRONG) {
+        await note(c.env, 'admin-lock', 'bad', { minutes: LOCK_MINUTES });
+        c.executionCtx.waitUntil(alert(c.env, 'admin-lock', `someone typed ${MAX_WRONG} wrong admin passwords from one address. That address is refused for ${LOCK_MINUTES} minutes. If it was not you, choose a longer admin password.`));
+      }
+    }
+    return c.json({ error: 'Wrong admin password.' }, 401);
+  }
   await next();
 });
 

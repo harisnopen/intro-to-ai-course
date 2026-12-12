@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import './fonts.css';
 import './styles.css';
 import { api, ApiError } from './api';
 import { go, onRoute } from './router';

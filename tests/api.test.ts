@@ -285,3 +285,17 @@ describe('whole-site daily limits', () => {
     expect(usage.learners).toBeGreaterThan(0);
   });
 });
+
+// Last in the file on purpose: it locks one (made-up) address out of the admin area.
+describe('admin sign-in protection', () => {
+  const from = (ip: string, password: string) => device()('GET', '/api/admin/sponsors', undefined, { authorization: `Bearer ${password}`, 'cf-connecting-ip': ip });
+  it('refuses an address after five wrong passwords, even with the right one, and leaves other addresses alone', async () => {
+    for (let i = 0; i < 5; i++) expect((await from('203.0.113.9', `guess-${i}`)).status).toBe(401);
+    expect((await from('203.0.113.9', 'guess-6')).status).toBe(429);
+    expect((await from('203.0.113.9', 'local-admin')).status).toBe(429);
+    expect((await from('203.0.113.10', 'local-admin')).status).toBe(200);
+    expect((await admin('GET', 'sponsors')).status).toBe(200);
+    const kinds = (await admin('GET', 'events')).data.events.map((e: { kind: string }) => e.kind);
+    expect(kinds).toContain('admin-lock');
+  });
+});

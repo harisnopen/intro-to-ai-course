@@ -11,7 +11,7 @@ import { Lesson } from './pages/Lesson';
 import { PrivacyCheck, Task } from './pages/Task';
 import { Playground } from './pages/Playground';
 import { Certificate } from './pages/Certificate';
-import { Admin } from './pages/Admin';
+import { Admin } from './pages/admin';
 import { SponsorDash } from './pages/SponsorDash';
 import { Report, Poster } from './pages/SponsorPrint';
 import { Companies, Verify } from './pages/Public';
@@ -86,7 +86,7 @@ function Root() {
 
 function page(path: string) {
   const [, first, second, third] = path.split('/');
-  if (first === 'admin') return <Admin />;
+  if (first === 'admin') return <Admin path={path} />;
   if (first === 'legal' && isLegalPage(second)) return <Legal key={second} page={second} />;
   if (first === 'companies') return <Companies />;
   if (first === 'verify' && second) return <Verify id={second} course={third} />;

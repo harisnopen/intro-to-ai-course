@@ -36,6 +36,7 @@ export function Lesson({ me, setMe, module, course }: PageProps & { module: numb
 
   async function play(from: number) {
     const mine = ++run.current;
+    talking.current?.stop();   // whatever she was saying, a spoken answer included, gives way to the lesson
     setPlaying(true); mira.current?.setSpeaking(true);
     for (let i = from; i < L.lines.length; i++) {
       setLine(i); setWord(-1); act(i);
@@ -67,11 +68,12 @@ export function Lesson({ me, setMe, module, course }: PageProps & { module: numb
     if (!q || asking) return;
     if (playing) pause();
     setQuestion(''); setAsking(true);
+    const asked = run.current;   // if the learner presses play while waiting, the answer is shown but not spoken over the lesson
     setChat((c) => [...c, { me: true, text: q }]);
     try {
       const r = await api.ask(q, module, course);
       setChat((c) => [...c, { me: false, text: r.answer }]); setMe({ ...me, aiLeftToday: r.aiLeftToday });
-      if (voiceOn) {   // Mira says her answer out loud
+      if (voiceOn && asked === run.current) {   // Mira says her answer out loud
         const mine = ++run.current;
         mira.current?.setSpeaking(true);
         talking.current = speak(r.answer, { live: true, onWord: () => mira.current?.kick(0.5), onLevel: (v) => mira.current?.level(v) });

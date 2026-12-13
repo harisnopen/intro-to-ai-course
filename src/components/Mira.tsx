@@ -86,7 +86,12 @@ export function MiraStage(props: { handle?: (h: MiraHandle) => void; status?: st
  */
 export function MiraBuddy() {
   const [away, setAway] = useState(() => { try { return sessionStorage.getItem('buddy') === 'off'; } catch { return false; } });
-  if (away) return null;
+  // hidden: her face stays as a small round button in the same corner, and a tap brings her back
+  if (away) return (
+    <button class="buddy-back" aria-label="Show Mira" title="Show Mira" onClick={() => { try { sessionStorage.removeItem('buddy'); } catch { /* nothing was kept */ } setAway(false); }}>
+      <img src="/mira/mira-head.webp" alt="" />
+    </button>
+  );
   return (
     <div class="buddy">
       <MiraStage closeup class="mini" greet="wave" />

@@ -5,16 +5,18 @@ import {
   Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PerspectiveCamera, PlaneGeometry, PointLight, Quaternion,
   RepeatWrapping, SRGBColorSpace, Scene, SphereGeometry, Sprite, SpriteMaterial, Texture, TextureLoader, Vector2, Vector3, WebGLRenderer,
 } from 'three';
+import { PROPS, disposeProp, makeProp, type PropName } from './mira-props';
+export { PROPS, type PropName } from './mira-props';
 
 /** How Mira feels for a while. It sets her eyes, the light on her antenna and how she holds herself. */
 export type Mood = 'idle' | 'listening' | 'thinking' | 'speaking' | 'happy' | 'soft' | 'sleepy';
 /** Something Mira does once, then goes back to her mood. */
-export type Reaction = 'celebrate' | 'cheer' | 'oops' | 'wave' | 'giggle' | 'nod' | 'wink' | 'dance';
+export type Reaction = 'celebrate' | 'cheer' | 'oops' | 'wave' | 'giggle' | 'nod' | 'wink' | 'dance' | 'point';
 type Eyes = 'plain' | 'happy' | 'soft' | 'sleepy' | 'think' | 'star' | 'wink';
 
 const ACTS: Record<Reaction, { secs: number; eyes: Eyes }> = {
   celebrate: { secs: 2.6, eyes: 'star' }, cheer: { secs: 1.2, eyes: 'happy' }, oops: { secs: 1.6, eyes: 'soft' }, wave: { secs: 2.0, eyes: 'happy' },
-  giggle: { secs: 0.8, eyes: 'happy' }, nod: { secs: 0.9, eyes: 'plain' }, wink: { secs: 0.9, eyes: 'wink' }, dance: { secs: 3.6, eyes: 'star' },
+  giggle: { secs: 0.8, eyes: 'happy' }, nod: { secs: 0.9, eyes: 'plain' }, wink: { secs: 0.9, eyes: 'wink' }, dance: { secs: 3.6, eyes: 'star' }, point: { secs: 2.4, eyes: 'happy' },
 };
 const MOOD_EYES: Record<Mood, Eyes> = { idle: 'plain', listening: 'plain', thinking: 'think', speaking: 'plain', happy: 'happy', soft: 'soft', sleepy: 'sleepy' };
 // the antenna light: colour and how strongly it shows; idle leaves the antenna as it was made
@@ -71,6 +73,7 @@ export class MiraScene {
   private arms = new Vector2(0, 0); private armTo = new Vector2(0, 0);   // how far each arm is raised, in radians: x her right (our left), y her left
   private bulb?: Mesh; private halo?: Sprite; private light = new Color(0xc9b8ff); private lightOn = 0;
   private mood: Mood = 'idle'; private act?: { name: Reaction; t: number }; private idle = 0; private taps = 0; private lastTap = 0; private downX = 0; private downY = 0;
+  private want: PropName | null = null; private held?: { g: Group; name: PropName; age: number; out: number }; private propGlow?: Sprite;
   /** Called when a celebration starts, so the page can throw confetti. */
   onParty?: () => void;
   private mouth?: Mesh;
@@ -131,10 +134,14 @@ export class MiraScene {
     if (big(name) && !this.calm) this.onParty?.();
   }
 
+  /** The object she holds up beside her, or null for empty hands. One object at a time: the old one pops away first. */
+  show(name: PropName | null) { this.want = name && PROPS.includes(name) ? name : null; this.idle = 0; }
+
   dispose() {
     this.renderer.setAnimationLoop(null); this.observer.disconnect();
     this.host.removeEventListener('pointermove', this.onMove); this.host.removeEventListener('pointerleave', this.onLeave);
     this.canvas.removeEventListener('pointerdown', this.onDown); this.canvas.removeEventListener('pointerup', this.onUp); this.canvas.removeEventListener('pointercancel', this.onUp);
+    if (this.held) disposeProp(this.held.g);
     this.scene.traverse((o) => { const m = o as Mesh; m.geometry?.dispose?.(); });
     this.renderer.dispose();
   }
@@ -210,6 +217,8 @@ export class MiraScene {
     this.halo = new Sprite(new SpriteMaterial({ map: new CanvasTexture(hc), color: this.light, transparent: true, opacity: 0, blending: this.onLight ? NormalBlending : AdditiveBlending, depthWrite: false, toneMapped: false }));
     this.halo.position.copy(tip); this.halo.scale.setScalar(0.62);
     model.add(this.bulb, this.halo);
+    this.propGlow = new Sprite(new SpriteMaterial({ map: (this.halo.material as SpriteMaterial).map, color: 0xb9bbfb, transparent: true, opacity: 0, blending: this.onLight ? NormalBlending : AdditiveBlending, depthWrite: false, toneMapped: false }));
+    this.propGlow.visible = false; this.scene.add(this.propGlow);
     // Mouth: a small glowing bar on the visor that opens with her voice. Hidden when she is quiet.
     if (file.mouth) {
       const m = new Mesh(new CircleGeometry(1, 24), new MeshBasicMaterial({ color: 0xe9eaff, toneMapped: false }));
@@ -290,6 +299,26 @@ export class MiraScene {
       const beat = this.act!.t * 6.2;
       tilt = Math.sin(beat) * 0.15 * inOut; turn = Math.sin(beat / 2) * 0.35 * inOut; bounce = Math.abs(Math.sin(beat)) * 0.1 * inOut;
       armR = (40 + Math.sin(beat) * 28) * DEG * inOut; armL = (40 - Math.sin(beat) * 28) * DEG * inOut;
+    }
+    else if (act === 'point') { turn = 0.42 * inOut; lean = 0.13 * inOut; tilt = -0.09 * inOut; armL = (60 + Math.sin(this.act!.t * 9) * 6) * DEG * inOut; }
+    // ---- the object she is holding up: pops in, floats over her raised hand, pops away ----
+    if (this.held && this.held.name !== this.want && !this.held.out) this.held.out = 0.0001;
+    if (this.held?.out) { this.held.out += dt; if (this.held.out > 0.2) { this.held.g.removeFromParent(); disposeProp(this.held.g); this.held = undefined; } }
+    if (!this.held && this.want && this.model) { this.held = { g: makeProp(this.want), name: this.want, age: 0, out: 0 }; this.scene.add(this.held.g); }
+    let grip = 0;
+    if (this.held) {
+      const h = this.held; h.age += dt;
+      const a = Math.min(1, h.age / 0.38), back = 1 + 2.4 * Math.pow(a - 1, 3) + 1.4 * Math.pow(a - 1, 2);   // grows past its size, then settles
+      grip = h.out ? Math.max(0, 1 - h.out / 0.2) : (this.calm ? a : back);
+      const narrow = this.camera.aspect < 0.8, size = (narrow ? 1.05 : 1.25) * grip;
+      h.g.scale.setScalar(Math.max(0.0001, size));
+      h.g.position.set(narrow ? 0.9 : 1.02, 0.12 + move * Math.sin(t * 2.1) * 0.035 + (1 - Math.min(1, grip)) * -0.25, 0.45);
+      h.g.rotation.y = -0.25 + move * Math.sin(t * 1.3) * 0.32; h.g.rotation.x = move * Math.sin(t * 1.7) * 0.06;
+      armL = Math.max(armL, (58 + Math.sin(t * 2.1) * 4) * DEG * Math.min(1, grip)); turn += 0.2 * Math.min(1, grip); tilt += -0.05 * Math.min(1, grip);
+    }
+    if (this.propGlow) {
+      this.propGlow.visible = grip > 0.02;
+      if (this.held) { this.propGlow.position.copy(this.held.g.position); this.propGlow.position.z -= 0.25; this.propGlow.scale.setScalar(1.5 * grip); (this.propGlow.material as SpriteMaterial).opacity = (this.onLight ? 0 : 0.34) * Math.min(1, grip); }
     }
     if (this.calm) { spin = 0; bounce = 0; squash = 0; tilt *= 0.4; turn *= 0.4; lean *= 0.4; }   // reduced motion: expressions stay, the jumping about goes
     // arms ease toward where they should be; our right is her left

@@ -682,3 +682,12 @@ main:focus { outline: none; }
 body:has(.buddy) .page { padding-bottom: 170px; }
 @media (max-width: 700px) { .buddy { width: 96px; height: 116px; left: 6px; bottom: 6px; } }
 @media print { .buddy { display: none; } }
+
+/* Lesson: an idea lights up once Mira has said it, and the next step pulses when she points at it */
+.pill { transition: background 0.3s, color 0.3s; }
+.pill.lit { background: var(--accent); color: #fff; animation: pill-pop 0.45s ease-out; }
+.pill.lit::before { content: '✓'; margin-right: 6px; font-weight: 700; }
+@keyframes pill-pop { 0% { transform: scale(0.9); } 55% { transform: scale(1.08); } 100% { transform: scale(1); } }
+.btn.nudge { animation: nudge 1.1s ease-out 3; }
+@keyframes nudge { 0% { box-shadow: 0 0 0 0 rgba(61, 58, 237, 0.55); } 100% { box-shadow: 0 0 0 16px rgba(61, 58, 237, 0); } }
+@media (prefers-reduced-motion: reduce) { .pill.lit, .btn.nudge { animation: none; } }

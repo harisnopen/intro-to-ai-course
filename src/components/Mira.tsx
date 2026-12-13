@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import type { MiraScene, Mood, Reaction } from './mira-scene';
-export type { Mood, Reaction } from './mira-scene';
+import type { MiraScene, Mood, PropName, Reaction } from './mira-scene';
+export type { Mood, PropName, Reaction } from './mira-scene';
 
 // The sponsor's logo, worn by every Mira on the page. Set once the learner is known.
 let badge: string | null = null;
@@ -9,7 +9,7 @@ const scenes = new Set<MiraScene>();
 (window as unknown as { __mira?: Set<MiraScene> }).__mira = scenes;   // lets the poses be tried from the browser's console
 export function setMiraBadge(url: string | null) { if (url === badge) return; badge = url; scenes.forEach((s) => void s.setBadge(url)); }
 
-export interface MiraHandle { kick(amount?: number): void; level(v: number): void; hop(): void; setSpeaking(on: boolean): void; mood(m: Mood): void; react(r: Reaction): void }
+export interface MiraHandle { kick(amount?: number): void; level(v: number): void; hop(): void; setSpeaking(on: boolean): void; mood(m: Mood): void; react(r: Reaction): void; show(p: PropName | null): void }
 
 /** Every Mira on the page does this once: `miraReact('celebrate')` when a task is passed, and so on. */
 export function miraReact(r: Reaction) { scenes.forEach((s) => s.react(r)); if ((r === 'celebrate' || r === 'dance') && scenes.size === 0) confetti(); }
@@ -64,7 +64,7 @@ export function MiraStage(props: { handle?: (h: MiraHandle) => void; status?: st
       scenes.add(scene); if (badge) void scene.setBadge(badge);
       scene.onParty = confetti;
       scene.ready.then(() => { if (gone) return; setLive(true); if (props.greet) setTimeout(() => { if (!gone) scene!.react(props.greet!); }, 500); }).catch(() => {});
-      props.handle?.({ kick: (a) => scene!.kick(a), level: (v) => scene!.level(v), hop: () => scene!.hop(), setSpeaking: (on) => { scene!.speaking = on; if (!on) scene!.level(0); }, mood: (m) => scene!.setMood(m), react: (r) => scene!.react(r) });
+      props.handle?.({ kick: (a) => scene!.kick(a), level: (v) => scene!.level(v), hop: () => scene!.hop(), setSpeaking: (on) => { scene!.speaking = on; if (!on) scene!.level(0); }, mood: (m) => scene!.setMood(m), react: (r) => scene!.react(r), show: (p) => scene!.show(p) });
     }).catch(() => {});
     return () => { gone = true; if (scene) scenes.delete(scene); scene?.dispose(); };
   }, []);

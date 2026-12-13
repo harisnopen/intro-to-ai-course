@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../api';
 import { MiraHead, MiraStage, type MiraHandle } from '../components/Mira';
 import { prime, speak, type Speaking } from '../components/speech';
+import { CUES, IDEA_AT } from '../components/mira-cues';
+import { PROPS, type PropName } from '../components/mira-props';
+import type { Reaction } from '../components/Mira';
 import { Link, StepTop } from '../components/ui';
 import { MAX_PROMPT_CHARS, lessonOf, type CourseId } from '../shared/course';
 import { lang, speechLocale, t } from '../i18n';
@@ -22,22 +25,31 @@ export function Lesson({ me, setMe, module, course }: PageProps & { module: numb
   const mira = useRef<MiraHandle>();
   const talking = useRef<Speaking>();
   const run = useRef(0);   // increases on every play or pause, so an old loop stops itself
+  const [nudge, setNudge] = useState(false);   // the lesson has just ended: Mira points at the next step and it pulses
+  const cues = course ? undefined : CUES[module], ideaAt = course ? undefined : IDEA_AT[module];
+  /** What Mira does while she says a line: hold up an object, or make a gesture with empty hands. */
+  function act(i: number) {
+    const cue = cues?.[i] ?? null, prop = (PROPS as readonly string[]).includes(cue ?? '');
+    mira.current?.show(prop ? (cue as PropName) : null);
+    if (cue && !prop) mira.current?.react(cue as Reaction);
+  }
 
   async function play(from: number) {
     const mine = ++run.current;
     setPlaying(true); mira.current?.setSpeaking(true);
     for (let i = from; i < L.lines.length; i++) {
-      setLine(i); setWord(-1);
+      setLine(i); setWord(-1); act(i);
       talking.current = speak(L.lines[i], { id: `${clip}-${i + 1}`, onWord: (w) => { setWord(w); mira.current?.kick(0.5); }, onLevel: (v) => mira.current?.level(v) });
       await talking.current.done;
       if (mine !== run.current) return;
       await new Promise((r) => setTimeout(r, 450));
       if (mine !== run.current) return;
     }
-    setPlaying(false); mira.current?.setSpeaking(false); setEnded(true); mira.current?.react('cheer');
+    setPlaying(false); mira.current?.setSpeaking(false); setEnded(true); mira.current?.show(null); mira.current?.react('cheer');
+    setTimeout(() => { if (mine === run.current) { mira.current?.react('point'); setNudge(true); } }, 1300);
     api.done(item).then(setMe).catch(() => {});
   }
-  function pause() { run.current++; talking.current?.stop(); setPlaying(false); mira.current?.setSpeaking(false); }
+  function pause() { run.current++; talking.current?.stop(); setPlaying(false); mira.current?.setSpeaking(false); mira.current?.show(null); }
   useEffect(() => () => { run.current++; talking.current?.stop(); }, []);
 
   // Ask Mira
@@ -85,6 +97,7 @@ export function Lesson({ me, setMe, module, course }: PageProps & { module: numb
   }
 
   const words = L.lines[line].split(' ');
+  const reached = ended ? 99 : playing || word >= 0 ? line : -1;   // how far the lesson has got, for lighting up its ideas
   return (
     <div class="page">
       <StepTop me={me} module={module} course={course} step="lesson" eyebrow={t('Module {n} · Lesson', { n: module })} title={L.title} back={course ? base : '/home'} />
@@ -109,9 +122,9 @@ export function Lesson({ me, setMe, module, course }: PageProps & { module: numb
           <div class="card" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
             <div class="col" style={{ flex: '1 1 300px', gap: '10px' }}>
               <b style={{ fontSize: '15px' }}>Three ideas from this lesson</b>
-              <div class="row" style={{ gap: '8px' }}>{L.ideas.map((t) => <span class="pill">{t}</span>)}</div>
+              <div class="row" style={{ gap: '8px' }}>{L.ideas.map((t, i) => <span class={`pill ${ideaAt && ideaAt[i] <= reached ? 'lit' : ''}`}>{t}</span>)}</div>
             </div>
-            {ended ? <Link to={`${base}/task/${module}`} class="btn">Next: try it yourself</Link> : <Link to={`${base}/task/${module}`} class="btn ghost">Skip to the task</Link>}
+            {ended ? <Link to={`${base}/task/${module}`} class={`btn ${nudge ? 'nudge' : ''}`}>Next: try it yourself</Link> : <Link to={`${base}/task/${module}`} class="btn ghost">Skip to the task</Link>}
           </div>
         </div>
 

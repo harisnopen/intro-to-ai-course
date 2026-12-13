@@ -38,7 +38,8 @@ let player: HTMLAudioElement | undefined, playerOwner: (() => void) | undefined;
 const sources = new WeakMap<HTMLAudioElement, MediaElementAudioSourceNode>();
 export function prime() {
   try { const c = makeCtx(); if (c.state === 'suspended') void c.resume(); } catch { /* no Web Audio */ }
-  try { player ??= new Audio(); if (player.paused) { player.src = SILENCE; void player.play().catch(() => {}); } } catch { /* no audio element */ }
+  // the player may still carry the last answer's listeners: remove them, or loading the silent clip could set that answer off again
+  try { player ??= new Audio(); if (player.paused) { player.ontimeupdate = player.onended = player.onerror = player.onplaying = null; player.src = SILENCE; void player.play().catch(() => {}); } } catch { /* no audio element */ }
   try { if ('speechSynthesis' in window && !speechSynthesis.speaking) speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch { /* no built-in voice */ }
 }
 function meter(audio: HTMLAudioElement, onLevel: (v: number) => void) {
@@ -70,9 +71,16 @@ export function speak(text: string, opts: SpeakOptions = {}): Speaking {
   const words = text.split(' ');
   const onWord = opts.onWord ?? (() => {});
   let stopped = false, timer: ReturnType<typeof setInterval> | undefined, audio: HTMLAudioElement | undefined;
-  let unmeter = () => {}, objectUrl = '', released = false, finish!: () => void;
+  let unmeter = () => {}, objectUrl = '', released = false, finished = false, finish!: () => void;
   const done = new Promise<void>((ok) => { finish = ok; });
-  const end = () => { if (timer) clearInterval(timer); unmeter(); if (objectUrl) URL.revokeObjectURL(objectUrl); finish(); };
+  let mine: { time: unknown; ended: unknown; error: unknown } | undefined;   // the listeners this line put on its audio player
+  const end = () => {
+    finished = true;
+    if (timer) clearInterval(timer); unmeter(); if (objectUrl) URL.revokeObjectURL(objectUrl);
+    // let go of the player, unless a later line has already taken it over
+    if (audio && mine && audio.onended === mine.ended) audio.ontimeupdate = audio.onended = audio.onerror = audio.onplaying = null;
+    finish();
+  };
 
   const silent = (msPerWord = 330) => {
     let i = -1;
@@ -96,18 +104,22 @@ export function speak(text: string, opts: SpeakOptions = {}): Speaking {
   const playFile = (src: string, starts?: number[]) => {
     if (stopped) return end();
     if (opts.live && player) {            // the player that was woken by the tap
-      playerOwner?.(); audio = player; audio.pause(); audio.src = src;
+      playerOwner?.(); audio = player; audio.ontimeupdate = audio.onended = audio.onerror = audio.onplaying = null; audio.pause(); audio.src = src;
       const mine = audio; playerOwner = () => { if (audio === mine && !released) { released = true; stopped = true; end(); } };
     } else audio = new Audio(src);
     let last = -1, failed = false;
-    const fallback = () => { if (failed) return; failed = true; unmeter(); browserVoice(); };
+    // the recording cannot be played: say it with the browser's voice instead. Never both, and never for a line that is over.
+    const fallback = () => { if (failed || finished || stopped) return; failed = true; unmeter(); try { audio!.ontimeupdate = audio!.onended = audio!.onerror = audio!.onplaying = null; audio!.pause(); } catch { /* nothing playing */ } browserVoice(); };
     audio.ontimeupdate = () => {
       const t = audio!.currentTime, d = audio!.duration;
       const i = starts ? starts.filter((s) => s <= t).length - 1 : Number.isFinite(d) && d > 0 ? Math.min(words.length - 1, Math.floor((t / d) * words.length)) : -1;
       if (i > last) { last = i; onWord(i); }
     };
-    audio.onended = () => { onWord(words.length - 1); end(); };
+    audio.onended = () => { if (finished) return; onWord(words.length - 1); end(); };
     audio.onerror = fallback;
+    mine = { time: audio.ontimeupdate, ended: audio.onended, error: audio.onerror };
+    // one voice at a time: once her real voice is heard, any browser voice still talking stops
+    audio.onplaying = () => { if (!failed) try { window.speechSynthesis?.cancel(); } catch { /* not available */ } };
     if (opts.onLevel) unmeter = meter(audio, opts.onLevel);
     audio.play().catch(fallback);
   };

@@ -66,7 +66,7 @@ export function Lesson({ me, setMe, module, course }: PageProps & { module: numb
     prime();   // inside the tap, so the spoken answer may be played when it arrives
     const q = text.trim();
     if (!q || asking) return;
-    if (playing) pause();
+    if (playing) pause(); else { run.current++; talking.current?.stop(); mira.current?.setSpeaking(false); }   // a new question cuts off the answer she was still saying
     setQuestion(''); setAsking(true);
     const asked = run.current;   // if the learner presses play while waiting, the answer is shown but not spoken over the lesson
     setChat((c) => [...c, { me: true, text: q }]);

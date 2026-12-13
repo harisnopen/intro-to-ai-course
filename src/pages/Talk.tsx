@@ -61,6 +61,7 @@ export function Talk({ me, setMe }: PageProps) {
 
   // ---- 1. live conversation ----
   async function startLive(): Promise<boolean> {
+    talking.current?.stop(); mira.current?.setSpeaking(false);   // a typed answer she is still saying must not run into the live voice
     setPhase('connecting'); setError('');
     let session: { token: string; prompt: string; firstMessage: string };
     try {
@@ -93,6 +94,7 @@ export function Talk({ me, setMe }: PageProps) {
         },
         onError: (message) => { why = String(message).slice(0, 160); console.error('Live voice error', message); },
       });
+      talking.current?.stop();   // and nothing that started while connecting
       live.current = conv as unknown as Live;
       setLiveOn(true); setPhase('listening');
       try { (conv as unknown as { setVolume?: (o: { volume: number }) => void }).setVolume?.({ volume: 1 }); } catch { /* older versions */ }
@@ -119,6 +121,7 @@ export function Talk({ me, setMe }: PageProps) {
     const mine = said.trim();
     if (!mine) { setPhase('idle'); return; }
     if (live.current) { live.current.sendUserMessage(mine); add({ me: true, text: mine }); return; }
+    talking.current?.stop(); mira.current?.setSpeaking(false);   // a new message cuts off the answer she was still saying
     const history = [...linesRef.current, { me: true, text: mine }];
     setLines(history); setPhase('thinking'); setError(''); setTip('');
     try {
@@ -126,7 +129,8 @@ export function Talk({ me, setMe }: PageProps) {
       add({ me: false, text: r.answer }); setMe({ ...me, aiLeftToday: r.aiLeftToday });
       setPhase('speaking'); mira.current?.setSpeaking(true);
       talking.current = speak(r.answer, { live: true, onWord: () => mira.current?.kick(0.5), onLevel: (v) => mira.current?.level(v) });
-      talking.current.done.then(() => { mira.current?.setSpeaking(false); setPhase((p) => (p === 'speaking' ? 'idle' : p)); });
+      const now = talking.current;
+      now.done.then(() => { if (talking.current !== now) return; mira.current?.setSpeaking(false); setPhase((p) => (p === 'speaking' ? 'idle' : p)); });
     } catch (e) { setError((e as Error).message); setPhase('idle'); }
   }
 
